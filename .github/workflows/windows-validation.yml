@@ -1,0 +1,96 @@
+name: Windows Hosted Runner Validation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-validation:
+    name: Windows runner validation
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Inspect project inputs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Write-Host "Runner OS: $([System.Environment]::OSVersion.VersionString)"
+          Write-Host "Runner architecture: $env:PROCESSOR_ARCHITECTURE"
+          $uprojects = @(Get-ChildItem -Path . -Filter *.uproject -Recurse -File -ErrorAction SilentlyContinue)
+          $pmx = @(Get-ChildItem -Path . -Include *.pmx,*.pmd -Recurse -File -ErrorAction SilentlyContinue)
+          $vmd = @(Get-ChildItem -Path . -Filter *.vmd -Recurse -File -ErrorAction SilentlyContinue)
+          Write-Host "Unreal projects: $($uprojects.Count)"
+          Write-Host "MMD models: $($pmx.Count)"
+          Write-Host "VMD motions: $($vmd.Count)"
+
+      - name: Validate project documentation
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $required = @(
+            'README.md',
+            'docs/GAME_DESIGN.md',
+            'docs/TECHNICAL_ARCHITECTURE.md',
+            'docs/MMD_PIPELINE.md',
+            'docs/ROADMAP.md'
+          )
+          foreach ($path in $required) {
+            if (-not (Test-Path $path -PathType Leaf)) {
+              throw "Required project document missing: $path"
+            }
+            $item = Get-Item $path
+            if ($item.Length -eq 0) {
+              throw "Required project document is empty: $path"
+            }
+            Write-Host "PASS: $path ($($item.Length) bytes)"
+          }
+
+      - name: Validate Unreal build prerequisites
+        shell: pwsh
+        run: |
+          $uprojects = @(Get-ChildItem -Path . -Filter *.uproject -Recurse -File -ErrorAction SilentlyContinue)
+          $candidates = @(
+            'C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe',
+            'C:\Program Files\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor-Cmd.exe',
+            'C:\Program Files\Epic Games\UE_5.6\Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+          )
+          $engine = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if ($uprojects.Count -eq 0) {
+            Write-Warning "UNREAL BUILD BLOCKED: no .uproject file exists yet."
+            "Unreal build: BLOCKED — missing .uproject and game source." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          } elseif (-not $engine) {
+            Write-Warning "UNREAL BUILD BLOCKED: Unreal Engine is not installed on this hosted runner."
+            "Unreal build: BLOCKED — Unreal Engine not installed on hosted runner." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          } else {
+            Write-Host "Unreal project and engine detected at $engine"
+            "Unreal prerequisites: detected; project-specific build target still needs configuration." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          }
+
+      - name: Publish validation report
+        if: always()
+        shell: pwsh
+        run: |
+          @"
+          # Windows Hosted Runner Validation
+          - Runner: windows-latest
+          - Repository: $env:GITHUB_REPOSITORY
+          - Commit: $env:GITHUB_SHA
+          - This workflow validates repository setup and Windows runner availability.
+          - It does not claim an Unreal compile or playable game build unless a project and engine-specific build step are configured.
+          "@ | Out-File -FilePath validation-report.md -Encoding utf8
+      - name: Upload validation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-validation-report
+          path: validation-report.md
+          if-no-files-found: error
