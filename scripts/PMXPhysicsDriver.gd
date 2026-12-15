@@ -11,6 +11,9 @@ var _body_nodes_by_source_index: Dictionary = {}
 var _skeleton: Skeleton3D
 var _bone_follow_offsets: Array[Dictionary] = []
 
+func _ready() -> void:
+    process_priority = 100
+
 func configure_skeleton(target_skeleton: Skeleton3D, sidecar_path: String) -> void:
     _skeleton = target_skeleton
     _bone_follow_offsets.clear()
