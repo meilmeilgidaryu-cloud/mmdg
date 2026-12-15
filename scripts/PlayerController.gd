@@ -101,7 +101,6 @@ func _try_attach_imported_character() -> void:
         morph_runtime.name = "PMXMorphRuntime"
         morph_runtime.material_driver = material_driver
         morph_runtime.bone_driver = bone_driver
-        morph_runtime.ik_driver = ik_driver
         add_child(morph_runtime)
         morph_runtime.apply_commands_file(pmx_morph_commands)
     placeholder_visual.visible = false
