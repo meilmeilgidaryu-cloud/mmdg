@@ -25,6 +25,7 @@ func _run() -> void:
         _finish()
         return
 
+    var animator: PMXProceduralAnimator = null
     if not player.has_node("CammyCharacter"):
         _fail("Converted Cammy model was not attached; refusing capsule-only build.")
     if player.has_node("CammyCharacter"):
@@ -33,7 +34,7 @@ func _run() -> void:
             _fail("Converted character has no MeshInstance3D.")
         if _find_skeleton(model) == null:
             _fail("Converted character has no Skeleton3D.")
-        var animator := _find_animator(player) as PMXProceduralAnimator
+        animator = _find_animator(player) as PMXProceduralAnimator
         if animator == null:
             _fail("Procedural locomotion controller was not created.")
         elif animator.get_mapped_bone_count() < 10:
@@ -67,7 +68,7 @@ func _run() -> void:
         else:
             print("FULL_BODY_MOTION_PASS: maximum bone rotation delta=%.3f rad" % maximum_pose_delta)
         if animator != null:
-            print("VMD_RUNTIME_READY: tracks=%d (zero means no VMD asset was supplied)" % animator.get_vmd_track_count())
+            print("VMD_RUNTIME_READY: bone_tracks=%d morph_tracks=%d (zero means no VMD asset was supplied)" % [animator.get_vmd_track_count(), animator.get_vmd_morph_track_count()])
     if travel < 0.15 or travel > 6.0:
         _fail("WASD movement speed is outside the expected range; measured travel %.3f m in 48 physics frames." % travel)
 
