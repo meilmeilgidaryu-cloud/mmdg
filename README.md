@@ -14,6 +14,7 @@ Windows PC용 현대 판타지 3인칭 3D 액션 RPG 프로젝트입니다.
 - 3인칭 CharacterBody3D 플레이어
 - 마우스 자유 시점 카메라, WASD 이동, 달리기, 점프
 - 캐릭터 GLB가 characters/player.glb에 있으면 자동으로 연결하고, 없으면 플레이스홀더 캡슐 표시\n- PMX Bone Morph / Material Morph 명령을 Godot Skeleton3D 및 Material로 전달하는 초기 어댑터와 통합 런타임 추가 (실제 모델 연결·좌표·재질 검수 전)
+- PMX sidecar에서 재질 기본값과 diffuse 텍스처를 읽어 Godot 재질을 자동 생성하는 `PMXMaterialFactory` 추가
 - Windows 호스트 러너용 Godot 4.8 헤드리스 임포트 및 실행 파일 내보내기 workflow
 
 ## GitHub Actions 빌드
