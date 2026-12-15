@@ -94,11 +94,13 @@ func _try_attach_imported_character() -> void:
     add_child(model_instance)
     var material_driver := _install_pmx_materials(model_instance)
     var bone_driver := _install_pmx_bone_driver(model_instance)
+    var ik_driver := _install_pmx_ik_driver(model_instance)
     if not pmx_morph_commands.is_empty() and FileAccess.file_exists(pmx_morph_commands):
         var morph_runtime := PMXMorphRuntime.new()
         morph_runtime.name = "PMXMorphRuntime"
         morph_runtime.material_driver = material_driver
         morph_runtime.bone_driver = bone_driver
+        morph_runtime.ik_driver = ik_driver
         add_child(morph_runtime)
         morph_runtime.apply_commands_file(pmx_morph_commands)
     placeholder_visual.visible = false
@@ -136,6 +138,20 @@ func _install_pmx_bone_driver(model_root: Node) -> PMXBoneMorphDriver:
         return null
     add_child(bone_driver)
     return bone_driver
+
+func _install_pmx_ik_driver(model_root: Node) -> PMXIKDriver:
+    if pmx_material_sidecar.is_empty() or not FileAccess.file_exists(pmx_material_sidecar):
+        return null
+    var skeleton := _find_skeleton(model_root)
+    if skeleton == null:
+        return null
+    var ik_driver := PMXIKDriver.new()
+    ik_driver.name = "PMXIKDriver"
+    if not ik_driver.configure_from_sidecar(pmx_material_sidecar, skeleton):
+        ik_driver.free()
+        return null
+    add_child(ik_driver)
+    return ik_driver
 
 func _find_skeleton(node: Node) -> Skeleton3D:
     if node is Skeleton3D:
