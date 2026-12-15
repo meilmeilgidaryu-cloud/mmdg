@@ -20,9 +20,9 @@ namespace
 
     bool JsonArrayToColor(const TArray<TSharedPtr<FJsonValue>>* Values, FLinearColor& Out)
     {
-        if (!Values || Values->Num() != 4) return false;
+        if (!Values || (Values->Num() != 3 && Values->Num() != 4)) return false;
         Out = FLinearColor((*Values)[0]->AsNumber(), (*Values)[1]->AsNumber(),
-                           (*Values)[2]->AsNumber(), (*Values)[3]->AsNumber());
+                           (*Values)[2]->AsNumber(), Values->Num() == 4 ? (*Values)[3]->AsNumber() : 1.0);
         return FMath::IsFinite(Out.R) && FMath::IsFinite(Out.G) &&
                FMath::IsFinite(Out.B) && FMath::IsFinite(Out.A);
     }
@@ -149,8 +149,11 @@ bool UPMXMorphCommandComponent::ApplyCommands()
                 continue;
             }
 
-            const FVector FinalLocation = Base->GetLocation() + Translation;
-            const FQuat FinalRotation = (Rotation * Base->GetRotation()).GetNormalized();
+            const FVector UnrealTranslation = SourceToUnrealTransform.TransformVector(Translation);
+            const FQuat ConversionRotation = SourceToUnrealTransform.GetRotation();
+            const FQuat UnrealRotation = (ConversionRotation * Rotation * ConversionRotation.Inverse()).GetNormalized();
+            const FVector FinalLocation = Base->GetLocation() + UnrealTranslation;
+            const FQuat FinalRotation = (UnrealRotation * Base->GetRotation()).GetNormalized();
             TargetMesh->SetBoneLocationByName(*BoneName, FinalLocation, EBoneSpaces::ComponentSpace);
             TargetMesh->SetBoneRotationByName(*BoneName, FinalRotation.Rotator(), EBoneSpaces::ComponentSpace);
         }
