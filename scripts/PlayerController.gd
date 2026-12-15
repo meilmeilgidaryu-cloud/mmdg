@@ -197,11 +197,11 @@ func _install_pmx_materials(model_root: Node, meshes: Array[MeshInstance3D]) -> 
     var material_driver := PMXMaterialMorphDriver.new()
     material_driver.name = "PMXMaterialMorphDriver"
     material_driver.target_mesh_instances = meshes
-    add_child(material_driver)
     if not material_driver.load_materials_from_sidecar(pmx_material_sidecar, pmx_texture_directory):
         push_warning("PMX material sidecar could not be applied.")
-        material_driver.queue_free()
+        material_driver.free()
         return null
+    add_child(material_driver)
     return material_driver
 
 func _install_pmx_bone_driver(_model_root: Node, skeleton: Skeleton3D) -> void:
