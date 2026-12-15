@@ -21,8 +21,8 @@ class Reader:
         self.pos += n
         return out
     def unpack(self, fmt: str):
-        size = struct.calcsize("<" + fmt)
-        return struct.unpack("<" + fmt, self.take(size))[0] if len(struct.unpack("<" + fmt, bytes(size))) == 1 else struct.unpack("<" + fmt, self.take(size))
+        values = struct.unpack("<" + fmt, self.take(struct.calcsize("<" + fmt)))
+        return values[0] if len(values) == 1 else values
     def u8(self): return self.unpack("B")
     def i8(self): return self.unpack("b")
     def u16(self): return self.unpack("H")
@@ -85,7 +85,10 @@ def parse(path: Path) -> dict:
         name, name_en = r.skip_string_pair(encoding); material_names.append(name)
         r.vec(4); r.vec(3); r.f32(); r.vec(3); r.f32()
         r.u8(); r.u8(); r.vec(4); r.f32(); r.u8(); r.vec(4); r.vec(4)
-        r.index(ti); r.index(ti); r.u8(); r.index(ti); r.u8()
+        r.index(ti); r.index(ti); r.u8()
+        toon_shared = r.u8()
+        if toon_shared == 0: r.index(ti)
+        else: r.u8()
         r.string(encoding); r.i32()
     bones = r.i32()
     if not 0 <= bones <= 1_000_000: raise PMXError("Invalid bone count")
