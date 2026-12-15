@@ -8,6 +8,8 @@ class_name MMDGPlayerController
 @export var jump_velocity: float = 5.2
 @export var mouse_sensitivity: float = 0.0022
 @export var pitch_limit_degrees: float = 72.0
+@export_file("*.json") var pmx_material_sidecar: String = "res://characters/player.skin.json"
+@export_dir var pmx_texture_directory: String = "res://characters"
 
 @onready var camera_pivot: Node3D = $CameraPivot
 @onready var placeholder_visual: MeshInstance3D = $PlaceholderVisual
@@ -89,4 +91,27 @@ func _try_attach_imported_character() -> void:
         return
     var model_instance := packed_model.instantiate()
     add_child(model_instance)
+    _install_pmx_materials(model_instance)
     placeholder_visual.visible = false
+
+func _install_pmx_materials(model_root: Node) -> void:
+    if pmx_material_sidecar.is_empty() or not FileAccess.file_exists(pmx_material_sidecar):
+        return
+    var meshes: Array[MeshInstance3D] = []
+    _collect_mesh_instances(model_root, meshes)
+    if meshes.is_empty():
+        push_warning("Player: Imported character contains no MeshInstance3D nodes.")
+        return
+    var material_driver := PMXMaterialMorphDriver.new()
+    material_driver.name = "PMXMaterialMorphDriver"
+    material_driver.target_mesh_instances = meshes
+    add_child(material_driver)
+    if not material_driver.load_materials_from_sidecar(pmx_material_sidecar, pmx_texture_directory):
+        push_warning("Player: PMX material sidecar could not be applied: " + pmx_material_sidecar)
+        material_driver.queue_free()
+
+func _collect_mesh_instances(node: Node, output: Array[MeshInstance3D]) -> void:
+    if node is MeshInstance3D:
+        output.append(node as MeshInstance3D)
+    for child in node.get_children():
+        _collect_mesh_instances(child, output)
