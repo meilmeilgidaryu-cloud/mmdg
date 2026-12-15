@@ -16,6 +16,9 @@ static func create_from_sidecar(sidecar_path: String, texture_root: String = "")
         push_error("PMXMaterialFactory: Sidecar root must be a JSON object.")
         return []
     var data: Dictionary = parsed
+    if data.get("format", "") != "mmdg-pmx-mesh-sidecar-v1":
+        push_error("PMXMaterialFactory: Unsupported PMX sidecar format.")
+        return []
     if not data.has("materials") or typeof(data["materials"]) != TYPE_ARRAY:
         push_error("PMXMaterialFactory: Sidecar has no material array.")
         return []
@@ -68,13 +71,16 @@ static func _create_material(data: Dictionary, textures: Array, texture_root: St
     material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if material.albedo_color.a < 0.999 else BaseMaterial3D.TRANSPARENCY_DISABLED
 
     var texture_index := int(data.get("texture_index", -1))
-    if texture_index >= 0 and texture_index < textures.size():
-        var texture_name := String(textures[texture_index])
-        var texture := _load_texture(texture_root, texture_name)
-        if texture != null:
-            material.albedo_texture = texture
+    if texture_index >= 0:
+        if texture_index >= textures.size():
+            push_warning("PMXMaterialFactory: Texture index %d is outside the sidecar texture table." % texture_index)
         else:
-            push_warning("PMXMaterialFactory: Texture not found: " + texture_name)
+            var texture_name := String(textures[texture_index])
+            var texture := _load_texture(texture_root, texture_name)
+            if texture != null:
+                material.albedo_texture = texture
+            else:
+                push_warning("PMXMaterialFactory: Texture not found: " + texture_name)
 
     return material
 
