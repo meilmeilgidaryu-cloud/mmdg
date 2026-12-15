@@ -27,6 +27,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="MMDG|Morph")
     bool bCreateDynamicMaterials = true;
 
+    // Explicitly configure the validated PMX-to-Unreal axis and unit conversion.
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="MMDG|Morph")
+    FTransform SourceToUnrealTransform = FTransform::Identity;
+
     UFUNCTION(BlueprintCallable, Category="MMDG|Morph")
     bool LoadCommandsFromFile(const FString& JsonFilePath);
 
