@@ -35,6 +35,7 @@ func _ready() -> void:
     camera_pivot.global_position = global_position + Vector3.UP * 1.48
     camera_pivot.rotation = Vector3(_camera_pitch, _camera_yaw, 0.0)
     spring_arm.spring_length = _camera_distance
+    spring_arm.add_excluded_object(get_rid())
     camera.current = true
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
     _try_attach_imported_character()
@@ -144,7 +145,10 @@ func _try_attach_imported_character() -> void:
         _character_model = null
         return
 
-    _fit_model_to_player_capsule(model_instance, mesh_nodes)
+    if not _fit_model_to_player_capsule(model_instance, mesh_nodes):
+        model_instance.queue_free()
+        _character_model = null
+        return
     var material_driver := _install_pmx_materials(model_instance, mesh_nodes)
     _install_pmx_bone_driver(model_instance, skeleton)
     _install_pmx_ik_driver(model_instance, skeleton)
@@ -160,7 +164,7 @@ func _try_attach_imported_character() -> void:
         mesh_nodes.size(), skeleton.get_bone_count(), material_driver.pmx_materials.size() if material_driver != null else 0
     ])
 
-func _fit_model_to_player_capsule(model_root: Node3D, meshes: Array[MeshInstance3D]) -> void:
+func _fit_model_to_player_capsule(model_root: Node3D, meshes: Array[MeshInstance3D]) -> bool:
     var combined := AABB()
     var has_bounds := false
     var root_inverse := model_root.global_transform.affine_inverse()
@@ -176,12 +180,13 @@ func _fit_model_to_player_capsule(model_root: Node3D, meshes: Array[MeshInstance
             combined = combined.merge(mesh_bounds)
     if not has_bounds or combined.size.y <= 0.001:
         push_error("PLAYER MODEL HAS INVALID BOUNDS; refusing to hide fallback visual.")
-        return
+        return false
     var target_height := 1.72
     var scale_factor := target_height / combined.size.y
     model_root.scale = Vector3.ONE * scale_factor
     model_root.position.y = -combined.position.y * scale_factor
     print("PLAYER MODEL FIT: source_height=%.4f scale=%.5f" % [combined.size.y, scale_factor])
+    return true
 
 func _install_pmx_materials(model_root: Node, meshes: Array[MeshInstance3D]) -> PMXMaterialMorphDriver:
     if pmx_material_sidecar.is_empty() or not FileAccess.file_exists(pmx_material_sidecar):
