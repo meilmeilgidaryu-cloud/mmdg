@@ -57,7 +57,7 @@ func _inspect_tree(node: Node) -> Dictionary:
         result["skeleton_count"] = 1
         result["skeletons"].append({"path": str(node.get_path()), "bone_count": node.get_bone_count(), "first_bones": _first_bones(node)})
     if node is AnimationPlayer:
-        var names: Array[String] = node.get_animation_list()
+        var names: PackedStringArray = node.get_animation_list()
         result["animation_count"] = names.size()
         result["animation_names"] = names
     for child in node.get_children():
