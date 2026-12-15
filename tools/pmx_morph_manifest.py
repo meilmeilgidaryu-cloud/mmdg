@@ -104,6 +104,7 @@ def build_manifest(sidecar_path: Path, output_path: Path):
         "format": "mmdg-pmx-morph-manifest-v1",
         "source_model": data.get("model_name", ""),
         "morph_count": len(result),
+        "material_count": material_count,
         "semantics": {
             "bone": "Apply translation and quaternion rotation as PMX bone-morph offsets.",
             "material": "Apply PMX operation and parameter multipliers/additions per material.",
