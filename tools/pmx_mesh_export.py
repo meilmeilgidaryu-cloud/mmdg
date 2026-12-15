@@ -391,6 +391,7 @@ def export_mesh(source: Path, obj_path: Path, sidecar_path: Path):
         "triangle_count": index_count // 3,
         "additional_uv_channels": extra_uv,
         "positions": positions,
+        "indices": indices,
         "normals": normals,
         "uv0": uvs,
         "additional_uv": extras,
