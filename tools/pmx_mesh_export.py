@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""Export PMX mesh geometry to Wavefront OBJ plus a skinning JSON sidecar.
+
+The exporter intentionally preserves source coordinates and raw PMX bone indices.
+It does not claim to produce a rigged FBX/GLB or Unreal-ready skeletal mesh.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import struct
+from pathlib import Path
+
+
+class PMXError(ValueError):
+    pass
+
+
+class Reader:
+    def __init__(self, data: bytes):
+        self.data, self.pos = data, 0
+
+    def take(self, n: int) -> bytes:
+        if n < 0 or self.pos + n > len(self.data):
+            raise PMXError(f"Unexpected EOF at byte {self.pos} (need {n})")
+        out = self.data[self.pos:self.pos + n]
+        self.pos += n
+        return out
+
+    def unpack(self, fmt: str):
+        values = struct.unpack("<" + fmt, self.take(struct.calcsize("<" + fmt)))
+        return values[0] if len(values) == 1 else values
+
+    def u8(self): return self.unpack("B")
+    def u16(self): return self.unpack("H")
+    def i32(self): return self.unpack("i")
+    def f32(self): return self.unpack("f")
+    def vec(self, n): return [self.f32() for _ in range(n)]
+
+    def index(self, width: int, signed: bool = True):
+        formats = {1: "b" if signed else "B", 2: "h" if signed else "H",
+                   4: "i" if signed else "I"}
+        if width not in formats:
+            raise PMXError(f"Invalid index width: {width}")
+        return self.unpack(formats[width])
+
+    def string(self, encoding: str):
+        size = self.i32()
+        if size < 0 or size > 64 * 1024 * 1024:
+            raise PMXError(f"Invalid string length: {size}")
+        try:
+            return self.take(size).decode(encoding)
+        except UnicodeDecodeError as exc:
+            raise PMXError(f"Invalid {encoding} string at byte {self.pos-size}") from exc
+
+    def pair(self, encoding: str):
+        return self.string(encoding), self.string(encoding)
+
+
+def export_mesh(source: Path, obj_path: Path, sidecar_path: Path):
+    r = Reader(source.read_bytes())
+    if r.take(4) != b"PMX ":
+        raise PMXError("Not a PMX file")
+    version = r.f32()
+    if not 2.0 <= version <= 2.1:
+        raise PMXError(f"Unsupported PMX version: {version}")
+    header_size = r.u8()
+    if header_size < 8:
+        raise PMXError(f"Invalid PMX global header size: {header_size}")
+    header = list(r.take(header_size))
+    encoding = "utf-16-le" if header[0] == 0 else "utf-8"
+    extra_uv = header[1]
+    vertex_width, texture_width, material_width, bone_width, morph_width, rigid_width = header[2:8]
+    if extra_uv > 4:
+        raise PMXError(f"Invalid additional UV count: {extra_uv}")
+    model_names = [r.string(encoding) for _ in range(4)]
+
+    vertex_count = r.i32()
+    if not 0 <= vertex_count <= 20_000_000:
+        raise PMXError(f"Invalid vertex count: {vertex_count}")
+    positions, normals, uvs, extras, skin = [], [], [], [], []
+    for vertex_id in range(vertex_count):
+        positions.append(r.vec(3))
+        normals.append(r.vec(3))
+        uvs.append(r.vec(2))
+        extras.append([r.vec(4) for _ in range(extra_uv)])
+        kind = r.u8()
+        if kind == 0:  # BDEF1
+            indices, weights = [r.index(bone_width)], [1.0]
+        elif kind == 1:  # BDEF2
+            indices = [r.index(bone_width), r.index(bone_width)]
+            w = r.f32()
+            weights = [w, 1.0 - w]
+        elif kind == 2:  # BDEF4
+            indices = [r.index(bone_width) for _ in range(4)]
+            weights = r.vec(4)
+        else:
+            raise PMXError(
+                f"Vertex {vertex_id} uses deform type {kind}; this exporter currently "
+                "supports BDEF1/BDEF2/BDEF4 only (SDEF/QDEF need dedicated handling)"
+            )
+        edge_scale = r.f32()
+        skin.append({"type": kind, "bone_indices": indices,
+                     "weights": weights, "edge_scale": edge_scale})
+
+    index_count = r.i32()
+    if index_count < 0 or index_count % 3:
+        raise PMXError(f"Invalid face index count: {index_count}")
+    indices = [r.index(vertex_width, signed=False) for _ in range(index_count)]
+    if any(i >= vertex_count for i in indices):
+        raise PMXError("Face references a vertex outside the vertex array")
+
+    texture_count = r.i32()
+    if not 0 <= texture_count <= 1_000_000:
+        raise PMXError("Invalid texture count")
+    textures = [r.string(encoding) for _ in range(texture_count)]
+
+    material_count = r.i32()
+    if not 0 <= material_count <= 100_000:
+        raise PMXError("Invalid material count")
+    materials = []
+    face_cursor = 0
+    for material_id in range(material_count):
+        name, name_en = r.pair(encoding)
+        r.vec(4); r.vec(3); r.f32(); r.vec(3); r.f32()
+        r.u8(); r.u8(); r.vec(4); r.f32(); r.u8(); r.vec(4); r.vec(4)
+        texture_index = r.index(texture_width)
+        sphere_index = r.index(texture_width)
+        sphere_mode = r.u8()
+        toon_shared = r.u8()
+        toon_index = r.index(texture_width) if toon_shared == 0 else r.u8()
+        memo = r.string(encoding)
+        material_index_count = r.i32()
+        if material_index_count < 0 or material_index_count % 3:
+            raise PMXError(f"Material {material_id} has invalid surface index count")
+        start, end = face_cursor, face_cursor + material_index_count
+        if end > len(indices):
+            raise PMXError("Material surface ranges exceed face index array")
+        materials.append({
+            "index": material_id, "name": name, "name_en": name_en,
+            "texture_index": texture_index, "sphere_texture_index": sphere_index,
+            "sphere_mode": sphere_mode, "toon_shared": toon_shared,
+            "toon_index": toon_index, "memo": memo,
+            "first_index": start, "index_count": material_index_count,
+        })
+        face_cursor = end
+    if face_cursor != len(indices):
+        raise PMXError(
+            f"Material surface ranges cover {face_cursor} indices, expected {len(indices)}"
+        )
+
+    obj_path.parent.mkdir(parents=True, exist_ok=True)
+    with obj_path.open("w", encoding="utf-8", newline="\n") as out:
+        out.write("# Generated from PMX; source coordinates are preserved.\n")
+        out.write(f"o {source.stem}\n")
+        for p in positions: out.write("v %.9g %.9g %.9g\n" % tuple(p))
+        for uv in uvs: out.write("vt %.9g %.9g\n" % (uv[0], 1.0 - uv[1]))
+        for n in normals: out.write("vn %.9g %.9g %.9g\n" % tuple(n))
+        for material in materials:
+            out.write(f"g material_{material['index']}\n")
+            out.write(f"# material_name: {material['name']}\n")
+            first = material["first_index"]
+            stop = first + material["index_count"]
+            for i in range(first, stop, 3):
+                tri = indices[i:i+3]
+                refs = [f"{v+1}/{v+1}/{v+1}" for v in tri]
+                out.write("f " + " ".join(refs) + "\n")
+
+    sidecar = {
+        "format": "mmdg-pmx-mesh-sidecar-v1",
+        "source_file": source.name,
+        "pmx_version": version,
+        "model_name": model_names[0],
+        "coordinate_system": "Original PMX coordinates; no axis conversion or unit scaling applied",
+        "vertex_count": vertex_count,
+        "triangle_count": index_count // 3,
+        "additional_uv_channels": extra_uv,
+        "positions": positions,
+        "normals": normals,
+        "uv0": uvs,
+        "additional_uv": extras,
+        "skinning": skin,
+        "materials": materials,
+        "textures": textures,
+        "limitations": [
+            "OBJ carries static geometry only; skinning data is in this JSON sidecar.",
+            "Bone hierarchy and inverse bind matrices are not exported by this first-stage tool.",
+            "SDEF and QDEF vertices are rejected rather than approximated.",
+            "PMX material shaders and physics are not converted.",
+            "Coordinate axes and scale are deliberately left unchanged."
+        ]
+    }
+    sidecar_path.parent.mkdir(parents=True, exist_ok=True)
+    sidecar_path.write_text(json.dumps(sidecar, ensure_ascii=False, indent=2) + "\n",
+                            encoding="utf-8")
+    return {"vertices": vertex_count, "triangles": index_count // 3,
+            "materials": material_count, "obj": str(obj_path),
+            "sidecar": str(sidecar_path)}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("pmx", type=Path)
+    parser.add_argument("--obj", type=Path)
+    parser.add_argument("--sidecar", type=Path)
+    args = parser.parse_args()
+    obj = args.obj or args.pmx.with_suffix(".obj")
+    sidecar = args.sidecar or args.pmx.with_suffix(".skin.json")
+    result = export_mesh(args.pmx, obj, sidecar)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
