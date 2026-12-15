@@ -306,6 +306,36 @@ def export_mesh(source: Path, obj_path: Path, sidecar_path: Path):
         }
         joints.append(joint)
 
+    # Validate cross-section references before writing a sidecar that looks usable.
+    for morph in morphs:
+        for item in morph["items"]:
+            if "morph_index" in item and not 0 <= item["morph_index"] < morph_count:
+                raise PMXError(f"Morph {morph['index']} references invalid morph {item['morph_index']}")
+            if "vertex_index" in item and not 0 <= item["vertex_index"] < vertex_count:
+                raise PMXError(f"Morph {morph['index']} references invalid vertex {item['vertex_index']}")
+            if "bone_index" in item and not 0 <= item["bone_index"] < bone_count:
+                raise PMXError(f"Morph {morph['index']} references invalid bone {item['bone_index']}")
+            if "rigid_body_index" in item and not 0 <= item["rigid_body_index"] < rigid_count:
+                raise PMXError(f"Morph {morph['index']} references invalid rigid body {item['rigid_body_index']}")
+            if "material_index" in item:
+                material_ref = item["material_index"]
+                if material_ref != -1 and not 0 <= material_ref < material_count:
+                    raise PMXError(f"Morph {morph['index']} references invalid material {material_ref}")
+    for frame in display_frames:
+        for element in frame["elements"]:
+            limit = bone_count if element["kind"] == "bone" else morph_count
+            if not 0 <= element["index"] < limit:
+                raise PMXError(f"Display frame {frame['index']} has invalid {element['kind']} index")
+    for body in rigid_bodies:
+        bone_ref = body["bone_index"]
+        if bone_ref != -1 and not 0 <= bone_ref < bone_count:
+            raise PMXError(f"Rigid body {body['index']} references invalid bone {bone_ref}")
+    for joint in joints:
+        for key in ("rigid_body_a", "rigid_body_b"):
+            body_ref = joint[key]
+            if body_ref != -1 and not 0 <= body_ref < rigid_count:
+                raise PMXError(f"Joint {joint['index']} references invalid rigid body {body_ref}")
+
     trailing_bytes = len(r.data) - r.pos
     if trailing_bytes < 0:
         raise PMXError("Parser advanced beyond end of PMX data")
