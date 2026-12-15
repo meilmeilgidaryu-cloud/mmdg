@@ -23,10 +23,29 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          function Get-FileWithRetry([string]$Uri, [string]$Destination) {
+            $delays = @(5, 10, 20, 30, 45)
+            for ($attempt = 1; $attempt -le $delays.Count; $attempt++) {
+              try {
+                if (Test-Path $Destination) { Remove-Item $Destination -Force }
+                Write-Host "Downloading $Uri (attempt $attempt/$($delays.Count))"
+                Invoke-WebRequest -Uri $Uri -OutFile $Destination -TimeoutSec 240
+                if (-not (Test-Path $Destination) -or (Get-Item $Destination).Length -lt 1MB) {
+                  throw "Downloaded file is missing or unexpectedly small."
+                }
+                return
+              } catch {
+                if (Test-Path $Destination) { Remove-Item $Destination -Force }
+                if ($attempt -eq $delays.Count) { throw }
+                Write-Warning "Download failed: $($_.Exception.Message). Retrying in $($delays[$attempt - 1]) seconds."
+                Start-Sleep -Seconds $delays[$attempt - 1]
+              }
+            }
+          }
           $engineZip = Join-Path $env:RUNNER_TEMP 'godot-win64.zip'
           $templatesZip = Join-Path $env:RUNNER_TEMP 'godot-templates.tpz'
-          Invoke-WebRequest -Uri 'https://downloads.godotengine.org/?flavor=stable&platform=windows.64&slug=win64.exe.zip&version=4.8' -OutFile $engineZip
-          Invoke-WebRequest -Uri 'https://downloads.godotengine.org/?flavor=stable&platform=templates&slug=export_templates.tpz&version=4.8' -OutFile $templatesZip
+          Get-FileWithRetry 'https://downloads.godotengine.org/?flavor=stable&platform=windows.64&slug=win64.exe.zip&version=4.8' $engineZip
+          Get-FileWithRetry 'https://downloads.godotengine.org/?flavor=stable&platform=templates&slug=export_templates.tpz&version=4.8' $templatesZip
           $engineDir = Join-Path $env:RUNNER_TEMP 'godot-engine'
           $templateExtract = Join-Path $env:RUNNER_TEMP 'godot-template-extract'
           Expand-Archive -LiteralPath $engineZip -DestinationPath $engineDir -Force
