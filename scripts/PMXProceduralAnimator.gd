@@ -157,7 +157,8 @@ func _apply_procedural_pose() -> void:
             "toe":
                 angle = maxf(0.0, gait * stride) * 0.18
         var base_rotation: Quaternion = entry["base_rotation"]
-        skeleton.set_bone_pose_position(index, (entry["base_position"] as Vector3) + position_offset)
+        var base_position: Vector3 = entry["base_position"]
+        skeleton.set_bone_pose_position(index, base_position + position_offset)
         skeleton.set_bone_pose_rotation(index, (base_rotation * Quaternion(Vector3.RIGHT, angle)).normalized())
 
 func load_vmd_json(path: String) -> bool:
@@ -173,8 +174,14 @@ func load_vmd_json(path: String) -> bool:
         push_error("Unsupported VMD JSON format: " + path)
         return false
     var name_to_index: Dictionary = {}
-    for entry in _bones:
-        name_to_index[String(entry["name"])] = int(entry["index"])
+    var base_poses: Dictionary = {}
+    for bone_index in range(skeleton.get_bone_count()):
+        var bone_name := skeleton.get_bone_name(bone_index)
+        name_to_index[bone_name] = bone_index
+        base_poses[bone_index] = {
+            "rotation": skeleton.get_bone_pose_rotation(bone_index),
+            "position": skeleton.get_bone_pose_position(bone_index)
+        }
     _vmd_tracks.clear()
     for track in parsed.get("bone_tracks", []):
         var target_index := int(name_to_index.get(String(track.get("name", "")), -1))
@@ -183,7 +190,7 @@ func load_vmd_json(path: String) -> bool:
         var keys: Array = track.get("keys", [])
         if keys.is_empty():
             continue
-        _vmd_tracks.append({"bone_index": target_index, "keys": keys})
+        _vmd_tracks.append({"bone_index": target_index, "keys": keys, "base_pose": base_poses[target_index]})
     _vmd_duration = float(parsed.get("duration_frames", 0))
     _vmd_time = 0.0
     _vmd_playing = not _vmd_tracks.is_empty()
@@ -206,8 +213,9 @@ func _apply_vmd_pose() -> void:
         var keys: Array = track["keys"]
         var sample := _sample_track(keys, _vmd_time)
         var index: int = track["bone_index"]
-        var base_rotation: Quaternion = skeleton.get_bone_rest(index).basis.get_rotation_quaternion()
-        var base_position: Vector3 = skeleton.get_bone_rest(index).origin
+        var base_pose: Dictionary = track["base_pose"]
+        var base_rotation: Quaternion = base_pose["rotation"]
+        var base_position: Vector3 = base_pose["position"]
         var translation: Array = sample.get("translation", [0.0, 0.0, 0.0])
         var rotation: Array = sample.get("rotation_xyzw", [0.0, 0.0, 0.0, 1.0])
         var offset := Vector3(float(translation[0]), float(translation[1]), float(translation[2]))
