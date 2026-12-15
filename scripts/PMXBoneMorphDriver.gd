@@ -130,7 +130,7 @@ func _apply_command_data(data: Dictionary) -> void:
                 _source_to_target_bones[source_index] = target_index
     if is_zero_approx(source_to_godot_basis.determinant()):
         push_error("PMXBoneMorphDriver: Source-to-Godot basis is singular.")
-        return false
+        return
     var basis_map := source_to_godot_basis.orthonormalized()
     var inverse_basis := basis_map.inverse()
 
