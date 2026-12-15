@@ -208,7 +208,13 @@ func _apply_material_command(material: Material, command: Dictionary) -> void:
             if current == null:
                 continue
             var scale_value: Variant = scale[key]
-            var offset_value: Variant = offset.get(key, 0.0 if not scale_value is Array else [])
+            var default_offset: Variant = 0.0
+            if scale_value is Array:
+                var zero_values: Array = []
+                for _component in scale_value:
+                    zero_values.append(0.0)
+                default_offset = zero_values
+            var offset_value: Variant = offset.get(key, default_offset)
             shader.set_shader_parameter(parameter_name, _affine_variant(current, scale_value, offset_value))
 
 func _affine_variant(base: Variant, scale_value: Variant, offset_value: Variant) -> Variant:
