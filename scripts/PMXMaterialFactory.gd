@@ -50,7 +50,8 @@ static func _create_material(data: Dictionary, textures: Array, texture_root: St
         material.metallic_specular = clampf(average_specular, 0.0, 1.0)
 
     var power := maxf(float(data.get("specular_power", 0.0)), 0.0)
-    material.roughness = clampf(1.0 - sqrt(power / (power + 100.0)), 0.08, 1.0)
+    material.roughness = _power_to_roughness(power)
+    material.set_meta("pmx_specular_power", power)
 
     var ambient: Array = data.get("ambient", [0.0, 0.0, 0.0])
     if ambient.size() >= 3:
@@ -77,6 +78,8 @@ static func _create_material(data: Dictionary, textures: Array, texture_root: St
 
     return material
 
+static func _power_to_roughness(power: float) -> float:
+    return clampf(1.0 - sqrt(power / (power + 100.0)), 0.08, 1.0)
 
 static func _load_texture(texture_root: String, texture_name: String) -> Texture2D:
     if texture_name.is_empty():
