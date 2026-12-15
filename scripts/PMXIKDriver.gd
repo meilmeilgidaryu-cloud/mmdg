@@ -11,6 +11,12 @@ class_name PMXIKDriver
 var _chains: Array[Dictionary] = []
 var _source_to_target_bones: Dictionary = {}
 
+func _ready() -> void:
+    process_priority = 100
+
+func _process(_delta: float) -> void:
+    solve_all()
+
 func configure_from_sidecar(sidecar_path: String, target_skeleton: Skeleton3D = null) -> bool:
     if target_skeleton != null:
         skeleton = target_skeleton
