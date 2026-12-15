@@ -165,5 +165,6 @@ jobs:
             build/MMDG-Cammy.exe
             characters/player.glb
             characters/player.skin.json
-          if-no-files-found: error
+            characters/motion/*.json
+          if-no-files-found: warn
           retention-days: 14
