@@ -159,6 +159,13 @@ bool UPMXMorphCommandComponent::ApplyCommands()
         }
     }
 
+    const TSharedPtr<FJsonObject>* VertexMorphCommands = nullptr;
+    if (bApplyVertexMorphs && CommandRoot->TryGetObjectField(TEXT("vertex_morph_commands"), VertexMorphCommands) &&
+        VertexMorphCommands && VertexMorphCommands->IsValid())
+    {
+        ApplyVertexMorphCommands(*VertexMorphCommands);
+    }
+
     const TSharedPtr<FJsonObject>* MaterialCommands = nullptr;
     if (CommandRoot->TryGetObjectField(TEXT("material_commands"), MaterialCommands) &&
         MaterialCommands && MaterialCommands->IsValid())
@@ -166,6 +173,40 @@ bool UPMXMorphCommandComponent::ApplyCommands()
         ApplyMaterialCommands(*MaterialCommands);
     }
     return true;
+}
+
+void UPMXMorphCommandComponent::ApplyVertexMorphCommands(
+    const TSharedPtr<FJsonObject>& MorphCommands)
+{
+    if (!TargetMesh || !MorphCommands.IsValid()) return;
+
+    TSet<FName> CurrentNames;
+    for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : MorphCommands->Values)
+    {
+        const FName MorphName(*Pair.Key);
+        const double Weight = Pair.Value.IsValid() ? Pair.Value->AsNumber() : -1.0;
+        if (MorphName.IsNone() || !FMath::IsFinite(Weight) || Weight < 0.0 || Weight > 1.0)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("MMDG: Invalid vertex morph command: %s"), *Pair.Key);
+            continue;
+        }
+        if (!TargetMesh->GetSkeletalMeshAsset()->FindMorphTarget(MorphName))
+        {
+            UE_LOG(LogTemp, Warning, TEXT("MMDG: Morph Target asset not found: %s"), *Pair.Key);
+            continue;
+        }
+        TargetMesh->SetMorphTarget(MorphName, static_cast<float>(Weight));
+        CurrentNames.Add(MorphName);
+    }
+
+    for (const FName& PreviousName : AppliedVertexMorphNames)
+    {
+        if (!CurrentNames.Contains(PreviousName))
+        {
+            TargetMesh->SetMorphTarget(PreviousName, 0.0f);
+        }
+    }
+    AppliedVertexMorphNames = MoveTemp(CurrentNames);
 }
 
 void UPMXMorphCommandComponent::ApplyMaterialCommands(
@@ -230,4 +271,12 @@ void UPMXMorphCommandComponent::ApplyMaterialCommands(
 void UPMXMorphCommandComponent::ClearCachedBoneBases()
 {
     BoneBaseTransforms.Reset();
+    if (TargetMesh)
+    {
+        for (const FName& MorphName : AppliedVertexMorphNames)
+        {
+            TargetMesh->SetMorphTarget(MorphName, 0.0f);
+        }
+    }
+    AppliedVertexMorphNames.Reset();
 }
