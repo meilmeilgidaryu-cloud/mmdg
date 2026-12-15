@@ -25,6 +25,7 @@ class_name PMXMaterialMorphDriver
 
 var _runtime_materials: Array[Material] = []
 var _base_values: Array[Dictionary] = []
+var _surface_to_material_indices: Array[int] = []
 
 func _ready() -> void:
     _prepare_materials()
@@ -35,6 +36,22 @@ func load_materials_from_sidecar(sidecar_path: String, texture_root: String = ""
     var generated := PMXMaterialFactory.create_from_sidecar(sidecar_path, texture_root)
     if generated.is_empty():
         return false
+    var sidecar_file := FileAccess.open(sidecar_path, FileAccess.READ)
+    if sidecar_file == null:
+        return false
+    var sidecar_data: Variant = JSON.parse_string(sidecar_file.get_as_text())
+    if typeof(sidecar_data) != TYPE_DICTIONARY:
+        return false
+    var material_entries: Array = sidecar_data.get("materials", [])
+    _surface_to_material_indices.clear()
+    for material_index in range(material_entries.size()):
+        var entry: Dictionary = material_entries[material_index]
+        var surface_index := int(entry.get("glb_surface_index", material_index))
+        if surface_index < 0:
+            continue
+        while _surface_to_material_indices.size() <= surface_index:
+            _surface_to_material_indices.append(-1)
+        _surface_to_material_indices[surface_index] = material_index
     pmx_materials = generated
     _prepare_materials()
     return true
@@ -58,14 +75,18 @@ func _bind_runtime_materials_to_meshes() -> void:
         if mesh_instance == null or mesh_instance.mesh == null:
             continue
         var surface_count := mesh_instance.mesh.get_surface_count()
-        var bind_count := mini(surface_count, _runtime_materials.size())
-        if surface_count != _runtime_materials.size():
+        var expected_surfaces := _surface_to_material_indices.size() if not _surface_to_material_indices.is_empty() else _runtime_materials.size()
+        var bind_count := mini(surface_count, expected_surfaces)
+        if surface_count != expected_surfaces:
             push_warning(
-                "PMXMaterialMorphDriver: Mesh surface count (%d) differs from PMX material count (%d); binding the overlapping range only."
-                % [surface_count, _runtime_materials.size()]
+                "PMXMaterialMorphDriver: Mesh surface count (%d) differs from sidecar surface count (%d); binding the overlapping range only."
+                % [surface_count, expected_surfaces]
             )
         for surface_index in range(bind_count):
-            var runtime_material := _runtime_materials[surface_index]
+            var material_index := _surface_to_material_indices[surface_index] if not _surface_to_material_indices.is_empty() else surface_index
+            if material_index < 0 or material_index >= _runtime_materials.size():
+                continue
+            var runtime_material := _runtime_materials[material_index]
             if runtime_material != null:
                 mesh_instance.set_surface_override_material(surface_index, runtime_material)
 
