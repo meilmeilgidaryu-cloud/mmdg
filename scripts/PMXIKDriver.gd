@@ -1,9 +1,9 @@
-extends Node
+extends SkeletonModifier3D
 class_name PMXIKDriver
 
 ## CCD-based first-pass PMX IK adapter. Axis limits are retained but only
 ## approximate Euler clamping is applied; validate each model before use.
-@export var skeleton: Skeleton3D
+var skeleton: Skeleton3D
 @export_range(1, 256, 1) var maximum_iterations_per_chain: int = 64
 @export var position_tolerance: float = 0.001
 @export var apply_link_limits: bool = true
@@ -11,10 +11,7 @@ class_name PMXIKDriver
 var _chains: Array[Dictionary] = []
 var _source_to_target_bones: Dictionary = {}
 
-func _ready() -> void:
-    process_priority = 100
-
-func _process(_delta: float) -> void:
+func _process_modification_with_delta(_delta: float) -> void:
     solve_all()
 
 func configure_from_sidecar(sidecar_path: String, target_skeleton: Skeleton3D = null) -> bool:
