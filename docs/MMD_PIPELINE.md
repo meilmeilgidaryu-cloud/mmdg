@@ -109,19 +109,19 @@ py -3 tools/pmx_mesh_export.py "path\\to\\model.pmx"
 
 ```powershell
 py -3 tools/pmx_mesh_export.py "path\\to\\model.pmx"
-py -3 tools/sidecar_to_glb.py "path\\to\\model.skin.json" --output "path\\to\\model.glb"
+py -3 tools/sidecar_to_glb.py "path\\to\\model.skin.json" --output "path\\to\\model.glb" --approximate-deform
 ```
 
 GLB 출력 범위:
 - PMX 정점/노멀/UV와 원본 face index를 사용한 재질별 primitive
-- BDEF1/BDEF2/BDEF4 웨이트를 glTF JOINTS_0 / WEIGHTS_0로 변환
+- BDEF1/BDEF2/BDEF4 웨이트를 glTF JOINTS_0 / WEIGHTS_0로 변환\n- SDEF의 C/R0/R1 보정값과 QDEF 웨이트를 PMX sidecar에 보존\n- `--approximate-deform` 옵션을 명시한 경우 SDEF/QDEF 영향 본을 glTF linear-blend skinning으로 근사 변환\n- Bone Morph, Material Morph, 표시 프레임, 강체 및 조인트 데이터를 GLB `extras`에 원본 PMX 메타데이터로 보존
 - 본 노드 계층, 상대 이동, inverse bind matrix 후보로 glTF skin 구성
 - glTF 기본 PBR 재질 슬롯 생성
 
 중요한 제약:
 - sidecar의 bind pose는 본 회전을 identity로 간주한 translation-only 근사다. 이 GLB는 파이프라인 초기 산출물이며 원본 MMD 포즈와 일치한다고 보증하지 않는다.
-- SDEF/QDEF는 원본 파서 단계에서 거부한다.
-- MMD Bone Morph / Material Morph, IK 평가, PMX 강체·조인트는 sidecar에 보존될 뿐 GLB 애니메이션/Chaos로 변환되지 않는다.
+- SDEF의 비선형 보정과 QDEF의 quaternion blend는 glTF 표준 스키닝으로 표현되지 않는다. `--approximate-deform`을 명시하지 않으면 GLB 생성을 거부하며, 옵션을 사용해도 결과는 linear-blend 근사다. 정확한 MMD 변형과 동일하지 않다.
+- MMD Bone Morph / Material Morph, IK 평가, PMX 강체·조인트는 GLB `extras` 메타데이터에 보존될 뿐 glTF 애니메이션/Chaos로 변환되지 않는다.
 - PMX 2.1 soft-body 데이터가 미해석 trailing bytes로 남으면 GLB 생성을 중단한다.
 - 텍스처 이미지 자체는 GLB에 임베드하지 않으며, MMD toon/Raycast 셰이딩도 변환하지 않는다.
 - 좌표축과 단위는 자동 변환하지 않는다. Unreal에 임포트하기 전 Blender 또는 별도 변환 단계에서 축/스케일 정책을 명시해야 한다.
