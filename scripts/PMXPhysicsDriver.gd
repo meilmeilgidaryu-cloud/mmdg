@@ -191,6 +191,7 @@ func _create_body(source: Dictionary) -> PhysicsBody3D:
             return null
 
     var mode := int(source.get("mode", 0))
+    var effective_mode := mode
     var body: PhysicsBody3D
     if mode == 0:
         body = AnimatableBody3D.new()
@@ -198,8 +199,9 @@ func _create_body(source: Dictionary) -> PhysicsBody3D:
         var rigid := RigidBody3D.new()
         var mass := float(source.get("mass", 0.0))
         if not is_finite(mass) or mass <= 0.0 or mass > maximum_accepted_mass:
-            push_warning("PMXPhysicsDriver: Invalid/anomalous mass on rigid body %d; using kinematic body." % int(source.get("index", -1)))
+            push_warning("PMXPhysicsDriver: Invalid/anomalous mass on rigid body %d; using bone-follow kinematic body." % int(source.get("index", -1)))
             body = AnimatableBody3D.new()
+            effective_mode = 0
         else:
             rigid.mass = mass
             rigid.linear_damp = maxf(0.0, float(source.get("linear_damping", 0.0)))
@@ -208,7 +210,7 @@ func _create_body(source: Dictionary) -> PhysicsBody3D:
 
     var body_name := String(source.get("name", "PMX_RigidBody_%d" % int(source.get("index", -1))))
     body.name = body_name.validate_node_name()
-    body.set_meta("pmx_mode", mode)
+    body.set_meta("pmx_mode", effective_mode)
     body.set_meta("pmx_bone_index", int(source.get("bone_index", -1)))
     body.position = _vector3(source.get("position", [0.0, 0.0, 0.0]))
     body.rotation = _vector3(source.get("rotation", [0.0, 0.0, 0.0]))
