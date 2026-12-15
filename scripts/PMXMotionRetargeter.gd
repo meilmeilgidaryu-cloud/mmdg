@@ -165,7 +165,10 @@ func update_motion(speed: float, running: bool, airborne: bool, just_jumped: boo
             _jump_state = "landing"
             _play("Jump_landing")
             return
-        if _jump_state == "takeoff" and not _animation_player.is_playing() and airborne:
+        # Enter the airborne loop as soon as physics reports lift-off.
+        # Waiting for the take-off clip to finish can miss the whole airborne
+        # window on a short jump, leaving the character stuck in take-off.
+        if _jump_state == "takeoff" and airborne:
             _jump_state = "air"
             _play("Jump_in_the_air")
             return
