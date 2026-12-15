@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Evaluate engine-neutral PMX morph weights into bone/material runtime commands.
+
+This is a deterministic reference evaluator, not an Unreal runtime plugin. It
+expands group morphs, accumulates bone offsets, and evaluates PMX material
+multiply/add operations. Flip morph selection and physics impulses are kept
+explicitly unsupported until their exact runtime policy is implemented.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from pathlib import Path
+
+
+class RuntimeMorphError(ValueError):
+    pass
+
+
+def _quat_normalize(q):
+    length = math.sqrt(sum(float(v) * float(v) for v in q))
+    if length < 1e-12:
+        raise RuntimeMorphError("Encountered a zero-length morph quaternion")
+    return [float(v) / length for v in q]
+
+
+def _quat_multiply(a, b):
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return [
+        aw * bx + ax * bw + ay * bz - az * by,
+        aw * by - ax * bz + ay * bw + az * bx,
+        aw * bz + ax * by - ay * bx + az * bw,
+        aw * bw - ax * bx - ay * by - az * bz,
+    ]
+
+
+def _quat_slerp_identity(q, weight):
+    """Return identity-to-q interpolation; weights outside [0,1] are rejected."""
+    if not 0.0 <= weight <= 1.0:
+        raise RuntimeMorphError(f"Bone morph weight must be in [0, 1], got {weight}")
+    q = _quat_normalize(q)
+    if q[3] < 0.0:
+        q = [-v for v in q]
+    dot = max(-1.0, min(1.0, q[3]))
+    angle = math.acos(dot)
+    if angle < 1e-8:
+        return _quat_normalize([weight * v for v in q[:3]] + [1.0 + weight * (q[3] - 1.0)])
+    scale = math.sin(weight * angle) / math.sin(angle)
+    return _quat_normalize([v * scale for v in q[:3]] + [math.cos(weight * angle)])
+
+
+def evaluate_manifest(manifest, input_weights):
+    """Return resolved bone and material commands for named/indexed morph inputs.
+
+    input_weights accepts morph index keys (int or decimal string) and values
+    in [0,1]. Group links multiply the parent weight and accumulate into child
+    weights. Material morphs are evaluated in source order, per material.
+    """
+    morphs = manifest.get("morphs", [])
+    by_index = {int(m["index"]): m for m in morphs}
+    if len(by_index) != len(morphs):
+        raise RuntimeMorphError("Duplicate morph indices in manifest")
+
+    weights = {}
+    for key, value in input_weights.items():
+        index = int(key)
+        value = float(value)
+        if index not in by_index:
+            raise RuntimeMorphError(f"Input references unknown morph {index}")
+        if not math.isfinite(value) or not 0.0 <= value <= 1.0:
+            raise RuntimeMorphError(f"Morph {index} weight must be finite and in [0,1]")
+        weights[index] = value
+
+    # A node can receive contributions from several group paths. Propagate
+    # deltas through the acyclic graph, retaining direct input as a contribution.
+    expanded = dict(weights)
+    pending = [(index, value) for index, value in weights.items() if value > 0.0]
+    steps = 0
+    max_steps = max(1, len(morphs) * (sum(len(m.get("group_links", [])) for m in morphs) + 1))
+    while pending:
+        parent, parent_weight = pending.pop()
+        steps += 1
+        if steps > max_steps:
+            raise RuntimeMorphError("Group morph expansion exceeded safety bound")
+        morph = by_index[parent]
+        if morph.get("flip_links"):
+            raise RuntimeMorphError(
+                f"Flip morph {parent} is active; flip selection is not implemented"
+            )
+        for link in morph.get("group_links", []):
+            child = int(link["morph_index"])
+            contribution = parent_weight * float(link["weight"])
+            if not math.isfinite(contribution) or contribution < 0.0:
+                raise RuntimeMorphError("Group morph produced an invalid contribution")
+            if contribution:
+                expanded[child] = expanded.get(child, 0.0) + contribution
+                pending.append((child, contribution))
+
+    bone_commands = {}
+    material_commands = {}
+    for index in sorted(expanded):
+        weight = expanded[index]
+        if weight <= 0.0:
+            continue
+        morph = by_index[index]
+        for channel in morph.get("bone_channels", []):
+            bone = int(channel["bone_index"])
+            command = bone_commands.setdefault(
+                bone, {"translation": [0.0, 0.0, 0.0], "rotation_xyzw": [0.0, 0.0, 0.0, 1.0]}
+            )
+            for axis, value in enumerate(channel["translation"]):
+                command["translation"][axis] += float(value) * weight
+            weighted_rotation = _quat_slerp_identity(channel["rotation_xyzw"], min(weight, 1.0))
+            command["rotation_xyzw"] = _quat_normalize(
+                _quat_multiply(command["rotation_xyzw"], weighted_rotation)
+            )
+
+        for channel in morph.get("material_channels", []):
+            targets = (range(manifest.get("material_count", 0))
+                       if int(channel["material_index"]) == -1
+                       else [int(channel["material_index"])])
+            operation = int(channel["operation"])
+            if operation not in (0, 1):
+                raise RuntimeMorphError(f"Unknown material morph operation {operation}")
+            for material in targets:
+                state = material_commands.setdefault(material, {
+                    "diffuse": [1.0, 1.0, 1.0, 1.0],
+                    "specular": [1.0, 1.0, 1.0],
+                    "specular_power": 1.0,
+                    "ambient": [1.0, 1.0, 1.0],
+                    "edge_color": [1.0, 1.0, 1.0, 1.0],
+                    "edge_size": 1.0,
+                    "texture_tint": [1.0, 1.0, 1.0, 1.0],
+                    "sphere_tint": [1.0, 1.0, 1.0, 1.0],
+                    "toon_tint": [1.0, 1.0, 1.0, 1.0],
+                })
+                for key in state:
+                    source = channel[key]
+                    if isinstance(source, list):
+                        if operation == 0:
+                            state[key] = [a * (1.0 + (float(b) - 1.0) * weight)
+                                          for a, b in zip(state[key], source)]
+                        else:
+                            state[key] = [a + float(b) * weight
+                                          for a, b in zip(state[key], source)]
+                    elif operation == 0:
+                        state[key] *= 1.0 + (float(source) - 1.0) * weight
+                    else:
+                        state[key] += float(source) * weight
+
+    return {
+        "format": "mmdg-pmx-runtime-commands-v1",
+        "expanded_morph_weights": {str(k): v for k, v in sorted(expanded.items()) if v > 0.0},
+        "bone_commands": {str(k): v for k, v in sorted(bone_commands.items())},
+        "material_commands": {str(k): v for k, v in sorted(material_commands.items())},
+        "limitations": [
+            "Flip morph selection is not implemented.",
+            "Vertex/UV morph offsets and physics impulses are not emitted by this evaluator.",
+            "Bone rotations are accumulated as ordered identity-to-offset quaternion interpolations; verify against the target MMD runtime.",
+            "Material commands are parameter values relative to multiplicative identity; the engine adapter must combine them with the source material baseline."
+        ]
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest", type=Path)
+    parser.add_argument("--weights", required=True,
+                        help='JSON object, e.g. {"2": 1.0, "5": 0.25}')
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+    result = evaluate_manifest(manifest, json.loads(args.weights))
+    result["material_count"] = manifest.get("material_count", 0)
+    rendered = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(rendered, encoding="utf-8")
+    else:
+        print(rendered, end="")
+
+
+if __name__ == "__main__":
+    main()
