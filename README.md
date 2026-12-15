@@ -15,7 +15,7 @@ Windows PC용 현대 판타지 3인칭 3D 액션 RPG 프로젝트입니다.
 - 마우스 자유 시점 카메라, WASD 이동, 달리기, 점프
 - 캐릭터 GLB가 characters/player.glb에 있으면 자동으로 연결하고, 없으면 플레이스홀더 캡슐 표시
 - PMX Bone Morph와 IK를 Godot SkeletonModifier3D로 구성해 애니메이션 평가 후 적용하는 초기 런타임 추가 (실제 모델 연결·좌표·관절 제한 검수 전)
-- PMX Material Morph 명령을 Godot Material로 전달하는 초기 어댑터 추가 (실제 재질 검수 전)
+- PMX Material Morph의 multiply/add 순서를 affine scale/offset으로 보존하고 Godot Material에 적용 (실제 재질 검수 전)
 - PMX sidecar에서 재질 기본값과 diffuse 텍스처를 읽어 Godot 재질을 자동 생성하는 `PMXMaterialFactory` 추가, 빈 재질 슬롯을 반영한 PMX↔GLB surface 인덱스 매핑 및 플레이어의 sidecar 자동 재질 적용 추가
 - PMX 본 인덱스/일본어·영어 이름을 Godot Skeleton3D에 자동 매핑하고 Bone/Material Morph를 애니메이션 후처리로 재적용
 - PMX IK 체인을 CCD 방식으로 자동 연결하고, 강체/충돌 형상/6자유도 조인트를 Godot 물리 노드로 초기 변환
