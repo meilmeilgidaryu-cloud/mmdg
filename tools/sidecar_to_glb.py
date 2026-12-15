@@ -198,7 +198,7 @@ def build_glb(sidecar_path: Path, output_path: Path):
         json_chunk += b" "
     bin_chunk = bytes(binary.data)
     while len(bin_chunk) % 4:
-        bin_chunk += b"\\x00"
+        bin_chunk += b"\x00"
     total_length = 12 + 8 + len(json_chunk) + 8 + len(bin_chunk)
     glb = (struct.pack("<4sII", b"glTF", 2, total_length) +
            struct.pack("<I4s", len(json_chunk), b"JSON") + json_chunk +
