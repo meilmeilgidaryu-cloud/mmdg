@@ -36,8 +36,8 @@ func _run() -> void:
         var animator := _find_animator(player) as PMXProceduralAnimator
         if animator == null:
             _fail("Procedural locomotion controller was not created.")
-        elif animator.get_mapped_bone_count() < 4:
-            _fail("Too few PMX limb bones mapped for locomotion: %d" % animator.get_mapped_bone_count())
+        elif animator.get_mapped_bone_count() < 10:
+            _fail("Full-body animator mapped too few body bones: %d" % animator.get_mapped_bone_count())
 
     var camera := player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
     if camera == null or not camera.current:
@@ -65,7 +65,9 @@ func _run() -> void:
         if maximum_pose_delta < 0.08:
             _fail("Visible locomotion pose was not applied; maximum bone rotation delta %.4f rad." % maximum_pose_delta)
         else:
-            print("PROCEDURAL_MOTION_PASS: maximum bone rotation delta=%.3f rad" % maximum_pose_delta)
+            print("FULL_BODY_MOTION_PASS: maximum bone rotation delta=%.3f rad" % maximum_pose_delta)
+        if animator != null:
+            print("VMD_RUNTIME_READY: tracks=%d (zero means no VMD asset was supplied)" % animator.get_vmd_track_count())
     if travel < 0.15 or travel > 6.0:
         _fail("WASD movement speed is outside the expected range; measured travel %.3f m in 48 physics frames." % travel)
 
