@@ -5,6 +5,10 @@ class_name PMXMaterialMorphDriver
 ## Assign one material resource per PMX material; null entries are ignored.
 @export var pmx_materials: Array[Material] = []
 
+## Optional imported mesh nodes. Surface index must match the PMX material index.
+## Assign only meshes that contain the complete PMX material surface list.
+@export var target_mesh_instances: Array[MeshInstance3D] = []
+
 ## StandardMaterial3D resources are duplicated on first use so morphs do not
 ## mutate shared imported resources. ShaderMaterial parameters are optional.
 @export var shader_parameter_names := {
@@ -36,6 +40,19 @@ func _prepare_materials() -> void:
         var runtime_material := source_material.duplicate(true) as Material
         _runtime_materials.append(runtime_material)
         _base_values.append(_capture_material_values(runtime_material))
+
+    _bind_runtime_materials_to_meshes()
+
+func _bind_runtime_materials_to_meshes() -> void:
+    for mesh_instance in target_mesh_instances:
+        if mesh_instance == null or mesh_instance.mesh == null:
+            continue
+        var surface_count := mesh_instance.mesh.get_surface_count()
+        var bind_count := mini(surface_count, _runtime_materials.size())
+        for surface_index in range(bind_count):
+            var runtime_material := _runtime_materials[surface_index]
+            if runtime_material != null:
+                mesh_instance.set_surface_override_material(surface_index, runtime_material)
 
 func get_runtime_material(pmx_material_index: int) -> Material:
     if pmx_material_index < 0 or pmx_material_index >= _runtime_materials.size():
