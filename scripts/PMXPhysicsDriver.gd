@@ -11,12 +11,26 @@ var _body_nodes_by_source_index: Dictionary = {}
 var _skeleton: Skeleton3D
 var _bone_follow_offsets: Array[Dictionary] = []
 
-func configure_skeleton(target_skeleton: Skeleton3D) -> void:
+func configure_skeleton(target_skeleton: Skeleton3D, sidecar_path: String) -> void:
     _skeleton = target_skeleton
     _bone_follow_offsets.clear()
     if _skeleton == null:
         return
     var source_to_target: Dictionary = {}
+    var sidecar_file := FileAccess.open(sidecar_path, FileAccess.READ)
+    if sidecar_file == null:
+        push_warning("PMXPhysicsDriver: Cannot reopen sidecar to map bone-follow bodies.")
+        return
+    var sidecar_data: Variant = JSON.parse_string(sidecar_file.get_as_text())
+    if typeof(sidecar_data) != TYPE_DICTIONARY:
+        return
+    for source_bone in sidecar_data.get("bones", []):
+        var source_index := int(source_bone.get("index", -1))
+        var target_index := _skeleton.find_bone(String(source_bone.get("name", "")))
+        if target_index < 0:
+            target_index = _skeleton.find_bone(String(source_bone.get("name_en", "")))
+        if source_index >= 0 and target_index >= 0:
+            source_to_target[source_index] = target_index
     for body in _bodies:
         if int(body.get_meta("pmx_mode", -1)) != 0:
             continue
