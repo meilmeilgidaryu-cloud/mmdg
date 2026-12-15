@@ -1,0 +1,84 @@
+extends SceneTree
+
+var failures: Array[String] = []
+
+func _initialize() -> void:
+    call_deferred("_run")
+
+func _run() -> void:
+    var packed := load("res://scenes/Main.tscn") as PackedScene
+    if packed == null:
+        _fail("Main scene failed to load.")
+        _finish()
+        return
+
+    var scene := packed.instantiate()
+    root.add_child(scene)
+    await process_frame
+    await physics_frame
+
+    var player := scene.get_node_or_null("Player") as CharacterBody3D
+    if player == null:
+        _fail("Player CharacterBody3D is missing.")
+        _finish()
+        return
+
+    if not player.has_node("CammyCharacter"):
+        _fail("Converted Cammy model was not attached; refusing capsule-only build.")
+    if player.has_node("CammyCharacter"):
+        var model := player.get_node("CammyCharacter")
+        if _find_mesh(model) == null:
+            _fail("Converted character has no MeshInstance3D.")
+        if _find_skeleton(model) == null:
+            _fail("Converted character has no Skeleton3D.")
+        var animator := player.get_node_or_null("PMXProceduralAnimator") as PMXProceduralAnimator
+        if animator == null:
+            _fail("Procedural locomotion controller was not created.")
+        elif animator.get_mapped_bone_count() < 4:
+            _fail("Too few PMX limb bones mapped for locomotion: %d" % animator.get_mapped_bone_count())
+
+    var camera := player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
+    if camera == null or not camera.current:
+        _fail("Third-person camera is not active.")
+
+    Input.action_press("move_forward")
+    for _frame in range(48):
+        await physics_frame
+    Input.action_release("move_forward")
+    var travel := Vector2(player.global_position.x, player.global_position.z).length()
+    if travel < 0.15:
+        _fail("WASD movement did not move the player; measured travel %.3f m." % travel)
+
+    if failures.is_empty():
+        print("PLAYABLE_SMOKE_TEST_PASS: model, skeleton, camera and WASD movement verified; travel=%.3fm" % travel)
+        quit(0)
+    else:
+        for failure in failures:
+            push_error("PLAYABLE_SMOKE_TEST_FAIL: " + failure)
+        quit(1)
+
+func _find_mesh(node: Node) -> MeshInstance3D:
+    if node is MeshInstance3D:
+        return node as MeshInstance3D
+    for child in node.get_children():
+        var found := _find_mesh(child)
+        if found != null:
+            return found
+    return null
+
+func _find_skeleton(node: Node) -> Skeleton3D:
+    if node is Skeleton3D:
+        return node as Skeleton3D
+    for child in node.get_children():
+        var found := _find_skeleton(child)
+        if found != null:
+            return found
+    return null
+
+func _fail(message: String) -> void:
+    failures.append(message)
+
+func _finish() -> void:
+    for failure in failures:
+        push_error("PLAYABLE_SMOKE_TEST_FAIL: " + failure)
+    quit(1)
