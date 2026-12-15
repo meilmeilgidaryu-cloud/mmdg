@@ -27,7 +27,7 @@ Windows PC용 현대 판타지 3인칭 3D 액션 RPG 프로젝트입니다.
 - Windows 호스트 러너용 Godot 4.8 헤드리스 임포트 및 실행 파일 내보내기 workflow
 
 ## VMD 모션 추가
-`characters/source`에 권한이 확인된 `.vmd` 파일을 넣으면 `tools/vmd_to_json.py`가 본/표정 키프레임을 변환합니다. 기본 재생 파일명은 `default.vmd`이며, 다른 이름은 `PlayerController.gd`의 `vmd_motion_json` 경로를 지정해야 합니다. 현재 런타임은 본 키프레임을 재생하며, 표정 키프레임은 JSON에 보존되지만 PMX morph 런타임과의 연결은 후속 작업입니다. 카메라·조명·그림자·IK 스위치 트랙도 아직 변환 대상이 아닙니다.
+`characters/motion/default.vmd`(또는 `characters/source` 아래)에 권한이 확인된 `.vmd` 파일을 넣으면 `tools/vmd_to_json.py`가 본/표정 키프레임을 변환합니다. 기본 재생 파일명은 `default.vmd`이며, 다른 이름은 `PlayerController.gd`의 `vmd_motion_json` 경로를 지정해야 합니다. 현재 런타임은 본 키프레임을 재생하며, 표정 키프레임은 JSON에 보존되지만 PMX morph 런타임과의 연결은 후속 작업입니다. 카메라·조명·그림자·IK 스위치 트랙도 아직 변환 대상이 아닙니다.
 
 ## GitHub Actions 빌드
 .github/workflows/godot-windows-build.yml이 main push / PR에서 Windows x86_64 빌드를 수행하고 MMDG-Windows-x86_64 아티팩트를 업로드합니다. 이 workflow는 빌드/패키징을 수행하며 별도 테스트 스위트는 실행하지 않습니다.
