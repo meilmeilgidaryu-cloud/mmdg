@@ -6,30 +6,13 @@ class_name PMXMotionRetargeter
 ## to the visible PMX skeleton using a shared custom SkeletonProfile.
 
 const SOURCE_SCENE := "res://characters/animation_source/retarget_source.glb"
-const TARGET_TO_SOURCE_BONES := {
-    "全ての親": "root",
-    "下半身": "pelvis",
-    "上半身": "spine_01",
-    "上半身2": "spine_02",
-    "首": "neck_01",
-    "頭": "Head",
-    "左肩": "clavicle_l",
-    "左腕": "upperarm_l",
-    "左ひじ": "lowerarm_l",
-    "左手首": "hand_l",
-    "右肩": "clavicle_r",
-    "右腕": "upperarm_r",
-    "右ひじ": "lowerarm_r",
-    "右手首": "hand_r",
-    "左足": "thigh_l",
-    "左ひざ": "calf_l",
-    "左足首": "foot_l",
-    "左つま先": "ball_l",
-    "右足": "thigh_r",
-    "右ひざ": "calf_r",
-    "右足首": "foot_r",
-    "右つま先": "ball_r"
-}
+const HUMANOID_BONES: Array[String] = [
+    "全ての親", "下半身", "上半身", "上半身2", "首", "頭",
+    "左肩", "左腕", "左ひじ", "左手首",
+    "右肩", "右腕", "右ひじ", "右手首",
+    "左足", "左ひざ", "左足首", "左つま先",
+    "右足", "右ひざ", "右足首", "右つま先"
+]
 
 var _source_root: Node3D
 var _source_skeleton: Skeleton3D
@@ -83,24 +66,27 @@ func configure(target_model: Node3D, target_skeleton: Skeleton3D) -> bool:
             return false
 
     _hide_source_meshes(_source_root)
-    if not _rename_target_bones(target_skeleton):
-        push_error("Cammy PMX skeleton is missing one or more required humanoid bones.")
+    if not _validate_humanoid_bones(target_skeleton, _source_skeleton):
+        push_error("Source/target humanoid skeletons do not share the required PMX bone names.")
         _source_root.queue_free()
         _source_root = null
         return false
 
     var profile := SkeletonProfile.new()
-    profile.bone_size = TARGET_TO_SOURCE_BONES.size()
-    var profile_index := 0
-    for source_name in TARGET_TO_SOURCE_BONES.values():
-        profile.set_bone_name(profile_index, String(source_name))
-        profile_index += 1
+    profile.bone_size = HUMANOID_BONES.size()
+    for profile_index in range(HUMANOID_BONES.size()):
+        profile.set_bone_name(profile_index, HUMANOID_BONES[profile_index])
 
-    # RetargetModifier3D transfers the animated parent skeleton pose to
-    # descendant Skeleton3D nodes. Reparent while preserving world transform.
+    # Godot's RetargetModifier3D registers direct Skeleton3D children only.
+    # Keep the PMX model root as a sibling and move its skeleton into that slot.
     _source_root.global_transform = target_model.global_transform
     target_model.reparent(_source_skeleton, true)
+    target_skeleton.reparent(_source_skeleton, true)
     _target_skeleton = target_skeleton
+    var target_meshes: Array[MeshInstance3D] = []
+    _collect_meshes(target_model, target_meshes)
+    for mesh in target_meshes:
+        mesh.skeleton = mesh.get_path_to(target_skeleton)
 
     _retarget_modifier = RetargetModifier3D.new()
     _retarget_modifier.name = "CammyMotionRetarget"
@@ -120,7 +106,7 @@ func configure(target_model: Node3D, target_skeleton: Skeleton3D) -> bool:
         _source_skeleton.get_bone_count(),
         _target_skeleton.get_bone_count(),
         _animation_player.get_animation_list().size(),
-        TARGET_TO_SOURCE_BONES.size()
+        HUMANOID_BONES.size()
     ])
     return true
 
@@ -188,18 +174,26 @@ func _set_looping(names: Array[String]) -> void:
         if animation != null:
             animation.loop_mode = Animation.LOOP_LINEAR
 
-func _rename_target_bones(skeleton: Skeleton3D) -> bool:
+func _validate_humanoid_bones(target: Skeleton3D, source: Skeleton3D) -> bool:
     var missing: Array[String] = []
-    for original_name in TARGET_TO_SOURCE_BONES.keys():
-        var bone_index := skeleton.find_bone(String(original_name))
-        if bone_index < 0:
-            missing.append(String(original_name))
-            continue
-        skeleton.set_bone_name(bone_index, String(TARGET_TO_SOURCE_BONES[original_name]))
+    for bone_name in HUMANOID_BONES:
+        if target.find_bone(bone_name) < 0:
+            missing.append("target:" + bone_name)
+        if source.find_bone(bone_name) < 0:
+            missing.append("source:" + bone_name)
     if not missing.is_empty():
-        push_error("Missing PMX humanoid bones: " + str(missing))
+        push_error("Missing retarget profile bones: " + str(missing))
         return false
     return true
+
+func _collect_meshes(node: Node, output: Array[MeshInstance3D]) -> void:
+    if node is MeshInstance3D:
+        output.append(node as MeshInstance3D)
+    for child in node.get_children():
+        _collect_meshes(child, output)
+
+func get_target_skeleton() -> Skeleton3D:
+    return _target_skeleton
 
 func _hide_source_meshes(node: Node) -> void:
     if node is MeshInstance3D:
