@@ -10,7 +10,7 @@ func _run() -> void:
     var packed := load("res://scenes/Main.tscn") as PackedScene
     if packed == null:
         _fail("Main scene failed to load.")
-        _finish()
+        await _finish()
         return
 
     var scene := packed.instantiate()
@@ -75,9 +75,7 @@ func _run() -> void:
             await process_frame
         quit(0)
     else:
-        for failure in failures:
-            push_error("PLAYABLE_SMOKE_TEST_FAIL: " + failure)
-        quit(1)
+        await _finish()
 
 func _find_mesh(node: Node) -> MeshInstance3D:
     if node is MeshInstance3D:
