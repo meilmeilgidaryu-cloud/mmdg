@@ -158,7 +158,7 @@ func _try_attach_imported_character() -> void:
     _install_pmx_physics(model_instance, skeleton)
     _animator = PMXProceduralAnimator.new()
     _animator.name = "PMXProceduralAnimator"
-    _animator.configure(skeleton, pmx_material_sidecar, vmd_motion_json)
+    _animator.configure(skeleton, pmx_material_sidecar, vmd_motion_json, mesh_nodes)
     add_child(_animator)
 
     placeholder_visual.visible = false
