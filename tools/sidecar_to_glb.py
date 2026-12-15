@@ -59,6 +59,34 @@ def bounds(rows):
             [max(row[i] for row in rows) for i in range(len(rows[0]))])
 
 
+def build_vertex_morph_targets(morphs, vertex_count):
+    """Expand PMX vertex and group morphs into glTF POSITION targets."""
+    def expand(index, weight, output, stack):
+        if index in stack or not 0 <= index < len(morphs):
+            return
+        morph = morphs[index]
+        kind = morph.get("type")
+        if kind == 1:
+            for item in morph.get("items", []):
+                vertex = int(item["vertex_index"])
+                if 0 <= vertex < vertex_count:
+                    offset = item["offset"]
+                    for axis in range(3):
+                        output[vertex][axis] += float(offset[axis]) * weight
+        elif kind in (0, 9):
+            next_stack = stack | {index}
+            for item in morph.get("items", []):
+                expand(int(item["morph_index"]), weight * float(item["weight"]), output, next_stack)
+
+    targets = []
+    for index, morph in enumerate(morphs):
+        deltas = [[0.0, 0.0, 0.0] for _ in range(vertex_count)]
+        expand(index, 1.0, deltas, set())
+        if any(abs(component) > 1.0e-10 for row in deltas for component in row):
+            targets.append({"name": morph.get("name") or f"Morph_{index}", "deltas": deltas})
+    return targets
+
+
 def build_glb(sidecar_path: Path, output_path: Path, approximate_deform: bool = False):
     data = json.loads(sidecar_path.read_text(encoding="utf-8"))
     positions = data["positions"]
@@ -68,6 +96,7 @@ def build_glb(sidecar_path: Path, output_path: Path, approximate_deform: bool = 
     bones = data["bones"]
     bind_pose = data["bind_pose"]
     materials = data["materials"]
+    morphs = data.get("morphs", [])
     vertex_count = len(positions)
     bone_count = len(bones)
 
@@ -132,6 +161,13 @@ def build_glb(sidecar_path: Path, output_path: Path, approximate_deform: bool = 
     joints_accessor = binary.add(joints_blob, 5123, vertex_count, "VEC4", 34962)
     weights_accessor = binary.add(pack_floats(weights), 5126, vertex_count, "VEC4", 34962)
 
+    morph_targets = build_vertex_morph_targets(morphs, vertex_count)
+    morph_accessors = []
+    for morph_target in morph_targets:
+        morph_accessors.append(binary.add(
+            pack_floats(morph_target["deltas"]), 5126, vertex_count, "VEC3", 34962
+        ))
+
     primitives = []
     for material in materials:
         start = material["first_index"]
@@ -152,7 +188,8 @@ def build_glb(sidecar_path: Path, output_path: Path, approximate_deform: bool = 
             "attributes": {"POSITION": pos_accessor, "NORMAL": normal_accessor,
                            "TEXCOORD_0": uv_accessor, "JOINTS_0": joints_accessor,
                            "WEIGHTS_0": weights_accessor},
-            "indices": index_accessor, "material": material["index"], "mode": 4
+            "indices": index_accessor, "material": material["index"], "mode": 4,
+            "targets": [{"POSITION": accessor} for accessor in morph_accessors]
         })
 
     gltf_materials = []
@@ -192,7 +229,9 @@ def build_glb(sidecar_path: Path, output_path: Path, approximate_deform: bool = 
         "scene": 0, "scenes": [{"nodes": scene_roots}],
         "nodes": nodes,
         "meshes": [{"name": data.get("model_name") or "PMX_Mesh",
-                    "primitives": primitives}],
+                    "primitives": primitives,
+                    "weights": [0.0] * len(morph_targets),
+                    "extras": {"targetNames": [target["name"] for target in morph_targets]}}],
         "materials": gltf_materials,
         "extras": {
             "sourceFormat": "PMX",
@@ -229,7 +268,8 @@ def build_glb(sidecar_path: Path, output_path: Path, approximate_deform: bool = 
     output_path.write_bytes(glb)
     return {"glb": str(output_path), "vertices": vertex_count,
             "bones": bone_count, "primitives": len(primitives),
-            "approximated_deform_types": sorted(approximated_types)}
+            "approximated_deform_types": sorted(approximated_types),
+            "vertex_morph_targets": len(morph_targets)}
 
 
 def main():
