@@ -40,7 +40,7 @@ func _run() -> void:
     var merged_instance := merged_packed.instantiate()
     root.add_child(merged_instance)
     var merged_report := _inspect_tree(merged_instance)
-    var merged_names: Array = merged_report["animation_names"]
+    var merged_names: PackedStringArray = merged_report["animation_names"]
     var required := ["Idle_relaxed", "Walk_forwards", "Run_jog_forwards", "Run_sprint", "Jump_take_off", "Jump_in_the_air", "Jump_landing"]
     for required_name in required:
         if not merged_names.has(required_name):
