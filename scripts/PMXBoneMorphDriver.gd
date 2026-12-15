@@ -8,6 +8,59 @@ class_name PMXBoneMorphDriver
 @export var source_to_godot_basis: Basis = Basis.IDENTITY
 
 var _base_pose: Dictionary = {}
+var _source_to_target_bones: Dictionary = {}
+var _source_bone_names: Dictionary = {}
+
+## Build a stable PMX-index -> Godot Skeleton3D bone map from the mesh sidecar.
+## Exact PMX Japanese names are preferred; English names are fallback aliases.
+func configure_from_sidecar(sidecar_path: String, target_skeleton: Skeleton3D = null) -> bool:
+    if target_skeleton != null:
+        skeleton = target_skeleton
+    if skeleton == null:
+        push_error("PMXBoneMorphDriver: Skeleton3D is not assigned.")
+        return false
+    var file := FileAccess.open(sidecar_path, FileAccess.READ)
+    if file == null:
+        push_error("PMXBoneMorphDriver: Cannot open sidecar: " + sidecar_path)
+        return false
+    var parsed: Variant = JSON.parse_string(file.get_as_text())
+    if typeof(parsed) != TYPE_DICTIONARY:
+        push_error("PMXBoneMorphDriver: Sidecar root must be a JSON object.")
+        return false
+    var data: Dictionary = parsed
+    if data.get("format", "") != "mmdg-pmx-mesh-sidecar-v1":
+        push_error("PMXBoneMorphDriver: Unsupported PMX sidecar format.")
+        return false
+    var source_bones: Array = data.get("bones", [])
+    if source_bones.is_empty():
+        push_error("PMXBoneMorphDriver: Sidecar has no bone table.")
+        return false
+    _source_to_target_bones.clear()
+    _source_bone_names.clear()
+    var missing_names: Array[String] = []
+    for source_bone in source_bones:
+        var source_index := int(source_bone.get("index", -1))
+        if source_index < 0:
+            continue
+        var japanese_name := String(source_bone.get("name", ""))
+        var english_name := String(source_bone.get("name_en", ""))
+        var target_index := -1
+        if not japanese_name.is_empty():
+            target_index = skeleton.find_bone(japanese_name)
+        if target_index < 0 and not english_name.is_empty():
+            target_index = skeleton.find_bone(english_name)
+        if target_index < 0:
+            missing_names.append(japanese_name if not japanese_name.is_empty() else english_name)
+            continue
+        _source_to_target_bones[source_index] = target_index
+        _source_bone_names[source_index] = japanese_name
+    if _source_to_target_bones.is_empty():
+        push_error("PMXBoneMorphDriver: No PMX bones matched the imported Skeleton3D.")
+        return false
+    if not missing_names.is_empty():
+        push_warning("PMXBoneMorphDriver: %d of %d PMX bones were not found in Skeleton3D." % [missing_names.size(), source_bones.size()])
+    capture_base_pose()
+    return not _base_pose.is_empty()
 
 func capture_base_pose() -> void:
     _base_pose.clear()
@@ -54,8 +107,15 @@ func apply_commands_file(path: String) -> bool:
     # Reapply from the captured animation/base pose so inactive morphs do not stick.
     restore_base_pose()
 
-    var source_bones: Array = data.get("bones", [])
     var bone_commands: Dictionary = data.get("bone_commands", {})
+    if _source_to_target_bones.is_empty():
+        var source_bones: Array = data.get("bones", [])
+        for source_bone in source_bones:
+            var source_index := int(source_bone.get("index", -1))
+            var source_name := String(source_bone.get("name", ""))
+            var target_index := skeleton.find_bone(source_name)
+            if source_index >= 0 and target_index >= 0:
+                _source_to_target_bones[source_index] = target_index
     var basis_map := source_to_godot_basis.orthonormalized()
     if is_zero_approx(basis_map.determinant()):
         push_error("PMXBoneMorphDriver: Source-to-Godot basis is singular.")
@@ -64,19 +124,11 @@ func apply_commands_file(path: String) -> bool:
 
     for source_index_key in bone_commands:
         var source_index := int(source_index_key)
-        var source_name := ""
-        for source_bone in source_bones:
-            if int(source_bone.get("index", -1)) == source_index:
-                source_name = String(source_bone.get("name", ""))
-                break
-        if source_name.is_empty():
-            push_warning("PMXBoneMorphDriver: Missing source bone index %d." % source_index)
+        if not _source_to_target_bones.has(source_index):
+            push_warning("PMXBoneMorphDriver: PMX bone index %d has no Skeleton3D mapping." % source_index)
             continue
-
-        var target_index := skeleton.find_bone(source_name)
-        if target_index < 0:
-            push_warning("PMXBoneMorphDriver: Skeleton has no bone named '%s'." % source_name)
-            continue
+        var target_index := int(_source_to_target_bones[source_index])
+        var source_name := String(_source_bone_names.get(source_index, str(source_index)))
         if not _base_pose.has(target_index):
             continue
 
