@@ -79,8 +79,20 @@ def build_glb(sidecar_path: Path, output_path: Path):
         raise ExportError("Bind-pose entry count does not match bone count")
     if data.get("trailing_bytes", 0):
         raise ExportError("PMX contains undecoded trailing data; GLB export is blocked")
-    if any(b.get("parent_index", -1) >= b["index"] for b in bones):
-        raise ExportError("Bone order is not parent-first; topologically reorder before GLB export")
+    if bone_count > 65536:
+        raise ExportError("glTF JOINTS_0 supports at most 65536 joints with UNSIGNED_SHORT")
+    parents = [b.get("parent_index", -1) for b in bones]
+    for bone_id, parent in enumerate(parents):
+        if parent < -1 or parent >= bone_count or parent == bone_id:
+            raise ExportError(f"Bone {bone_id} has invalid parent index {parent}")
+    for start in range(bone_count):
+        seen = set()
+        current = start
+        while current != -1:
+            if current in seen:
+                raise ExportError(f"Bone hierarchy contains a cycle at bone {current}")
+            seen.add(current)
+            current = parents[current]
 
     joints, weights = [], []
     for vertex_id, item in enumerate(skin):
