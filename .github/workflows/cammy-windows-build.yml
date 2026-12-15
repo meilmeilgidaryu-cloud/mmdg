@@ -20,7 +20,7 @@ jobs:
   cammy-windows:
     name: Convert Cammy PMX and export Windows game
     runs-on: windows-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -59,14 +59,46 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "GLB conversion failed: $LASTEXITCODE" }
           Get-Item characters/player.glb,characters/player.skin.json | Format-Table Name,Length
 
-      - name: Download Godot 4.8 and export templates
+      - name: Download Godot 4.8 and export templates (retry on interrupted transfers)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          function Get-VerifiedZip([string]$Url, [string]$Destination, [string]$Label) {
+            $lastError = $null
+            for ($attempt = 1; $attempt -le 5; $attempt++) {
+              Remove-Item -LiteralPath $Destination -Force -ErrorAction SilentlyContinue
+              Write-Host "$Label download attempt $attempt/5"
+              & curl.exe --fail --location --silent --show-error --retry 3 --retry-all-errors --retry-delay 2 --connect-timeout 30 --max-time 900 --output $Destination $Url
+              $curlExit = $LASTEXITCODE
+              if ($curlExit -eq 0 -and (Test-Path -LiteralPath $Destination)) {
+                try {
+                  $stream = [System.IO.File]::OpenRead($Destination)
+                  try {
+                    $zip = [System.IO.Compression.ZipArchive]::new($stream, [System.IO.Compression.ZipArchiveMode]::Read, $false)
+                    try {
+                      if ($zip.Entries.Count -lt 1) { throw 'ZIP archive is empty.' }
+                    } finally { $zip.Dispose() }
+                  } finally { $stream.Dispose() }
+                  Write-Host "$Label downloaded and ZIP-validated ($((Get-Item $Destination).Length) bytes)."
+                  return
+                } catch {
+                  $lastError = $_
+                  Write-Warning "$Label ZIP validation failed: $($_.Exception.Message)"
+                }
+              } else {
+                $lastError = "curl exit code $curlExit"
+                Write-Warning "$Label transfer failed: $lastError"
+              }
+              if ($attempt -lt 5) { Start-Sleep -Seconds ([Math]::Min(15, 2 * $attempt)) }
+            }
+            throw "$Label download failed after 5 attempts. Last error: $lastError"
+          }
+          Add-Type -AssemblyName System.IO.Compression
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
           $engineZip = Join-Path $env:RUNNER_TEMP 'godot-win64.zip'
           $templatesZip = Join-Path $env:RUNNER_TEMP 'godot-templates.tpz'
-          Invoke-WebRequest -Uri 'https://downloads.godotengine.org/?flavor=stable&platform=windows.64&slug=win64.exe.zip&version=4.8' -OutFile $engineZip
-          Invoke-WebRequest -Uri 'https://downloads.godotengine.org/?flavor=stable&platform=templates&slug=export_templates.tpz&version=4.8' -OutFile $templatesZip
+          Get-VerifiedZip 'https://downloads.godotengine.org/?flavor=stable&platform=windows.64&slug=win64.exe.zip&version=4.8' $engineZip 'Godot engine'
+          Get-VerifiedZip 'https://downloads.godotengine.org/?flavor=stable&platform=templates&slug=export_templates.tpz&version=4.8' $templatesZip 'Godot export templates'
           $engineDir = Join-Path $env:RUNNER_TEMP 'godot-engine'
           $templateExtract = Join-Path $env:RUNNER_TEMP 'godot-template-extract'
           Expand-Archive -LiteralPath $engineZip -DestinationPath $engineDir -Force
@@ -99,4 +131,3 @@ jobs:
             characters/player.skin.json
           if-no-files-found: error
           retention-days: 14
-
