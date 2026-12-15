@@ -10,6 +10,7 @@ var _bodies: Array[PhysicsBody3D] = []
 var _body_nodes_by_source_index: Dictionary = {}
 var _skeleton: Skeleton3D
 var _bone_follow_offsets: Array[Dictionary] = []
+var _bone_modifier: PMXPhysicsBoneModifier
 
 func configure_skeleton(target_skeleton: Skeleton3D, sidecar_path: String) -> void:
     _skeleton = target_skeleton
@@ -50,6 +51,28 @@ func configure_skeleton(target_skeleton: Skeleton3D, sidecar_path: String) -> vo
             "offset": bone_pose.affine_inverse() * skeleton_space_body
         })
     _sync_bone_follow_bodies()
+    if _bone_modifier != null and is_instance_valid(_bone_modifier):
+        _bone_modifier.queue_free()
+        _bone_modifier = null
+    var physics_bodies: Array[RigidBody3D] = []
+    var physics_bone_indices := PackedInt32Array()
+    var physics_offsets: Array[Transform3D] = []
+    for body in _bodies:
+        if int(body.get_meta("pmx_mode", -1)) != 2 or not body is RigidBody3D:
+            continue
+        var source_bone := int(body.get_meta("pmx_bone_index", -1))
+        var target_bone := int(source_to_target.get(source_bone, -1))
+        if target_bone < 0:
+            continue
+        var bone_world := _skeleton.global_transform * _skeleton.get_bone_global_pose(target_bone)
+        physics_bodies.append(body as RigidBody3D)
+        physics_bone_indices.append(target_bone)
+        physics_offsets.append(body.global_transform.affine_inverse() * bone_world)
+    if not physics_bodies.is_empty():
+        _bone_modifier = PMXPhysicsBoneModifier.new()
+        _bone_modifier.name = "PMXPhysicsBoneModifier"
+        _bone_modifier.configure(_skeleton, physics_bodies, physics_bone_indices, physics_offsets)
+        _skeleton.add_child(_bone_modifier)
 
 func _sync_bone_follow_bodies() -> void:
     if _skeleton == null:
