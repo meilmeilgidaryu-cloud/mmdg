@@ -20,7 +20,7 @@ Windows PC용 현대 판타지 3인칭 3D 액션 RPG 프로젝트입니다.
 - PMX 본 인덱스/일본어·영어 이름을 Godot Skeleton3D에 자동 매핑하고 Bone/Material Morph를 애니메이션 후처리로 재적용
 - PMX IK 체인을 CCD 방식으로 자동 연결하고, 강체/충돌 형상/6자유도 조인트를 Godot 물리 노드로 초기 변환
 - Bone Morph/IK를 AnimationMixer 이후에 실행하고 mode 0 본 고정 강체를 Skeleton3D 완료 신호에 맞춰 동기화
-- PMX mode 0 본 고정 강체의 Skeleton3D 동기화 및 비정상 질량 보호 로직 추가
+- PMX mode 0 본 고정 강체의 Skeleton3D 동기화, mode 2 물리→본 포즈 전달 및 비정상 질량 보호 로직 추가
 - Windows 호스트 러너용 Godot 4.8 헤드리스 임포트 및 실행 파일 내보내기 workflow
 
 ## GitHub Actions 빌드
