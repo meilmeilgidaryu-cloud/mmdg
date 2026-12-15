@@ -94,10 +94,10 @@ py -3 tools/pmx_mesh_export.py "path\\to\\model.pmx"
 
 현재 범위와 주의사항:
 - SDEF/QDEF 정점은 근사 변환하지 않고 명시적으로 중단한다.
-- 본 이름/계층/PMX 위치/플래그와 IK 링크, Morph 레코드, 표시 프레임, 강체 및 조인트 원본 파라미터를 sidecar에 기록한다. inverse bind matrix와 Unreal/Chaos용 변환은 아직 생성하지 않는다.
+- 본 이름/계층/PMX 위치/플래그와 IK 링크, Morph 레코드, 표시 프레임, 강체 및 조인트 원본 파라미터를 sidecar에 기록한다. 본 위치로부터 parent-relative translation과 translation-only inverse bind matrix 후보도 계산한다. 축/단위 변환 및 Unreal/Chaos용 에셋 변환은 아직 수행하지 않는다.
 - OBJ 자체에는 스키닝이 없으며 스키닝 데이터는 sidecar에만 있다. 따라서 이 결과물을 Unreal Skeletal Mesh라고 부르거나 바로 게임 캐릭터로 사용할 수 있다고 간주하면 안 된다.
-- Morph 파서는 Group/Flip, Vertex, Bone, UV 계열, Material, Impulse 타입의 항목을 PMX 원본 참조와 값으로 보존한다. Bone Morph의 회전은 원본 quaternion 성분 순서로 기록하며 Unreal 애니메이션 커브나 Morph Target으로 자동 변환하지 않는다.
+- Bind pose 계산은 PMX 본의 model-space 위치를 이용하며 bind orientation을 identity로 가정한다. 따라서 inverse bind matrix는 translation-only 후보이며, 원본 모델 포즈와 대조하기 전 최종 스켈레탈 데이터로 간주하면 안 된다.\n- Morph 파서는 Group/Flip, Vertex, Bone, UV 계열, Material, Impulse 타입의 항목을 PMX 원본 참조와 값으로 보존한다. Bone Morph의 회전은 원본 quaternion 성분 순서로 기록하며 Unreal 애니메이션 커브나 Morph Target으로 자동 변환하지 않는다.
 - 표시 프레임의 본/Morph 참조도 보존한다.
 - 물리 파서는 강체의 형상/크기/위치/회전/질량/감쇠/반발/마찰/모드와 조인트의 연결/제한/스프링 파라미터를 보존한다. Chaos Body/Constraint 생성은 별도 변환 단계다. PMX 2.1 soft-body 데이터는 현재 디코딩하지 않고 trailing byte 수로 남긴다.
-- 다음 구현 단계는 본 계층의 로컬 bind transform과 inverse bind matrix를 정의된 좌표계/단위 변환 정책 아래 계산하고, glTF 스켈레탈 메시를 생성하는 것이다.
+- 다음 구현 단계는 identity bind orientation 가정의 유효성을 원본 모델에서 확인하고, 명시적인 좌표계/단위 변환 정책과 glTF 스켈레탈 메시 생성을 구현하는 것이다.
 
