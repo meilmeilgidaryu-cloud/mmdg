@@ -157,6 +157,10 @@ def export_mesh(source: Path, obj_path: Path, sidecar_path: Path):
             "specular_power": specular_power, "ambient": ambient,
             "drawing_flags": drawing_flags, "edge_color": edge_color,
             "edge_size": edge_size,
+            "glb_surface_index": (
+                sum(1 for existing in materials if existing["index_count"] > 0)
+                if material_index_count > 0 else -1
+            ),
             "texture_index": texture_index, "sphere_texture_index": sphere_index,
             "sphere_mode": sphere_mode, "toon_shared": toon_shared,
             "toon_index": toon_index, "memo": memo,
