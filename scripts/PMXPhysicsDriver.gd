@@ -84,9 +84,79 @@ func build_from_sidecar(sidecar_path: String) -> int:
         add_child(body)
         _bodies.append(body)
         _body_nodes_by_source_index[int(source_body.get("index", -1))] = body
-    if not data.get("joints", []).is_empty():
-        push_warning("PMXPhysicsDriver: %d PMX joints are retained in sidecar but not instantiated yet." % data["joints"].size())
+    _create_joints(data.get("joints", []))
     return _bodies.size()
+
+func _create_joints(source_joints: Array) -> void:
+    for source_joint in source_joints:
+        if int(source_joint.get("type", 0)) != 0:
+            push_warning("PMXPhysicsDriver: Unsupported PMX joint type %d." % int(source_joint.get("type", -1)))
+            continue
+        var body_a := _body_nodes_by_source_index.get(int(source_joint.get("rigid_body_a", -1))) as PhysicsBody3D
+        var body_b := _body_nodes_by_source_index.get(int(source_joint.get("rigid_body_b", -1))) as PhysicsBody3D
+        if body_a == null or body_b == null:
+            push_warning("PMXPhysicsDriver: Joint %d has an unresolved rigid-body reference." % int(source_joint.get("index", -1)))
+            continue
+        var joint := Generic6DOFJoint3D.new()
+        joint.name = String(source_joint.get("name", "PMX_Joint_%d" % int(source_joint.get("index", -1)))).validate_node_name()
+        joint.position = _vector3(source_joint.get("position", [0.0, 0.0, 0.0]))
+        joint.rotation = _vector3(source_joint.get("rotation", [0.0, 0.0, 0.0]))
+        add_child(joint)
+        joint.node_a = joint.get_path_to(body_a)
+        joint.node_b = joint.get_path_to(body_b)
+        var linear_min: Vector3 = _vector3(source_joint.get("translation_limit_min", [0.0, 0.0, 0.0]))
+        var linear_max: Vector3 = _vector3(source_joint.get("translation_limit_max", [0.0, 0.0, 0.0]))
+        var angular_min: Vector3 = _vector3(source_joint.get("rotation_limit_min", [0.0, 0.0, 0.0]))
+        var angular_max: Vector3 = _vector3(source_joint.get("rotation_limit_max", [0.0, 0.0, 0.0]))
+        joint.set_flag_x(Generic6DOFJoint3D.FLAG_ENABLE_LINEAR_LIMIT, true)
+        joint.set_flag_y(Generic6DOFJoint3D.FLAG_ENABLE_LINEAR_LIMIT, true)
+        joint.set_flag_z(Generic6DOFJoint3D.FLAG_ENABLE_LINEAR_LIMIT, true)
+        joint.set_flag_x(Generic6DOFJoint3D.FLAG_ENABLE_ANGULAR_LIMIT, true)
+        joint.set_flag_y(Generic6DOFJoint3D.FLAG_ENABLE_ANGULAR_LIMIT, true)
+        joint.set_flag_z(Generic6DOFJoint3D.FLAG_ENABLE_ANGULAR_LIMIT, true)
+        joint.set_param_x(Generic6DOFJoint3D.PARAM_LINEAR_LOWER_LIMIT, linear_min.x)
+        joint.set_param_y(Generic6DOFJoint3D.PARAM_LINEAR_LOWER_LIMIT, linear_min.y)
+        joint.set_param_z(Generic6DOFJoint3D.PARAM_LINEAR_LOWER_LIMIT, linear_min.z)
+        joint.set_param_x(Generic6DOFJoint3D.PARAM_LINEAR_UPPER_LIMIT, linear_max.x)
+        joint.set_param_y(Generic6DOFJoint3D.PARAM_LINEAR_UPPER_LIMIT, linear_max.y)
+        joint.set_param_z(Generic6DOFJoint3D.PARAM_LINEAR_UPPER_LIMIT, linear_max.z)
+        joint.set_param_x(Generic6DOFJoint3D.PARAM_ANGULAR_LOWER_LIMIT, angular_min.x)
+        joint.set_param_y(Generic6DOFJoint3D.PARAM_ANGULAR_LOWER_LIMIT, angular_min.y)
+        joint.set_param_z(Generic6DOFJoint3D.PARAM_ANGULAR_LOWER_LIMIT, angular_min.z)
+        joint.set_param_x(Generic6DOFJoint3D.PARAM_ANGULAR_UPPER_LIMIT, angular_max.x)
+        joint.set_param_y(Generic6DOFJoint3D.PARAM_ANGULAR_UPPER_LIMIT, angular_max.y)
+        joint.set_param_z(Generic6DOFJoint3D.PARAM_ANGULAR_UPPER_LIMIT, angular_max.z)
+        var linear_spring: Vector3 = _vector3(source_joint.get("spring_translation", [0.0, 0.0, 0.0]))
+        var angular_spring: Vector3 = _vector3(source_joint.get("spring_rotation", [0.0, 0.0, 0.0]))
+        _configure_joint_spring(joint, linear_spring, angular_spring)
+
+func _configure_joint_spring(joint: Generic6DOFJoint3D, linear: Vector3, angular: Vector3) -> void:
+    var linear_values := [linear.x, linear.y, linear.z]
+    var angular_values := [angular.x, angular.y, angular.z]
+    var axes := [0, 1, 2]
+    for axis in axes:
+        var linear_stiffness := maxf(0.0, float(linear_values[axis]))
+        var angular_stiffness := maxf(0.0, float(angular_values[axis]))
+        if linear_stiffness > 0.0:
+            if axis == 0:
+                joint.set_flag_x(Generic6DOFJoint3D.FLAG_ENABLE_LINEAR_SPRING, true)
+                joint.set_param_x(Generic6DOFJoint3D.PARAM_LINEAR_SPRING_STIFFNESS, linear_stiffness)
+            elif axis == 1:
+                joint.set_flag_y(Generic6DOFJoint3D.FLAG_ENABLE_LINEAR_SPRING, true)
+                joint.set_param_y(Generic6DOFJoint3D.PARAM_LINEAR_SPRING_STIFFNESS, linear_stiffness)
+            else:
+                joint.set_flag_z(Generic6DOFJoint3D.FLAG_ENABLE_LINEAR_SPRING, true)
+                joint.set_param_z(Generic6DOFJoint3D.PARAM_LINEAR_SPRING_STIFFNESS, linear_stiffness)
+        if angular_stiffness > 0.0:
+            if axis == 0:
+                joint.set_flag_x(Generic6DOFJoint3D.FLAG_ENABLE_ANGULAR_SPRING, true)
+                joint.set_param_x(Generic6DOFJoint3D.PARAM_ANGULAR_SPRING_STIFFNESS, angular_stiffness)
+            elif axis == 1:
+                joint.set_flag_y(Generic6DOFJoint3D.FLAG_ENABLE_ANGULAR_SPRING, true)
+                joint.set_param_y(Generic6DOFJoint3D.PARAM_ANGULAR_SPRING_STIFFNESS, angular_stiffness)
+            else:
+                joint.set_flag_z(Generic6DOFJoint3D.FLAG_ENABLE_ANGULAR_SPRING, true)
+                joint.set_param_z(Generic6DOFJoint3D.PARAM_ANGULAR_SPRING_STIFFNESS, angular_stiffness)
 
 func _create_body(source: Dictionary) -> PhysicsBody3D:
     var shape_type := int(source.get("shape", -1))
