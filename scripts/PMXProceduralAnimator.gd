@@ -57,7 +57,7 @@ func configure(target: Skeleton3D, sidecar_path: String, vmd_json_path: String =
         if mesh_instance == null or mesh_instance.mesh == null:
             continue
         for blend_index in range(mesh_instance.mesh.get_blend_shape_count()):
-            var blend_name := mesh_instance.mesh.get_blend_shape_name(blend_index)
+            var blend_name: String = String(mesh_instance.mesh.get_blend_shape_name(blend_index))
             if not _morph_targets_by_name.has(blend_name):
                 _morph_targets_by_name[blend_name] = []
             _morph_targets_by_name[blend_name].append({"mesh": mesh_instance, "index": blend_index})
