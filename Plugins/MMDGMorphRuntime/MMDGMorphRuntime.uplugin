@@ -1,0 +1,16 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.1.0",
+  "FriendlyName": "MMDG Morph Runtime",
+  "Description": "Applies engine-neutral PMX bone and material morph command JSON to Unreal components.",
+  "Category": "Animation",
+  "CanContainContent": false,
+  "Modules": [
+    {
+      "Name": "MMDGMorphRuntime",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ]
+}
