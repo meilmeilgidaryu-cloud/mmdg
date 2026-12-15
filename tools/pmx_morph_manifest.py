@@ -18,7 +18,8 @@ class MorphError(ValueError):
 def build_manifest(sidecar_path: Path, output_path: Path):
     data = json.loads(sidecar_path.read_text(encoding="utf-8"))
     morphs = data.get("morphs", [])
-    bone_count = len(data.get("bones", []))
+    bones = data.get("bones", [])
+    bone_count = len(bones)
     material_count = len(data.get("materials", []))
     vertex_count = len(data.get("positions", []))
     rigid_count = len(data.get("rigid_bodies", []))
@@ -105,6 +106,8 @@ def build_manifest(sidecar_path: Path, output_path: Path):
         "source_model": data.get("model_name", ""),
         "morph_count": len(result),
         "material_count": material_count,
+        "bones": [{"index": b["index"], "name": b.get("name", ""),
+                   "name_en": b.get("name_en", "")} for b in bones],
         "semantics": {
             "bone": "Apply translation and quaternion rotation as PMX bone-morph offsets.",
             "material": "Apply PMX operation and parameter multipliers/additions per material.",
