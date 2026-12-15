@@ -47,7 +47,7 @@ def inspect_glb(path: Path) -> dict:
 
 def main() -> int:
     root = Path(sys.argv[1])
-    glbs = sorted(root.rglob("*.glb"))
+    glbs = [root] if root.is_file() and root.suffix.lower() == ".glb" else sorted(root.rglob("*.glb"))
     if not glbs:
         print("ANIMATION_ASSET_ERROR: archive contains no GLB files")
         return 2
