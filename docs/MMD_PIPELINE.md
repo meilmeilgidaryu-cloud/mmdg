@@ -60,6 +60,6 @@ Plugins/MMDGMorphRuntime와 tools/ue5는 이전 엔진 실험 코드다. 현재 
 - [x] Godot 4.8 프로젝트 및 Windows 호스트 러너 빌드 구성
 - [ ] 실제 캐릭터 GLB 임포트 및 화면 검수
 - [ ] 본 축/스케일/웨이트 검수
-- [ ] Bone Morph 및 Material Morph 런타임 연결
+- [x] Bone Morph 명령의 Godot Skeleton3D 초기 어댑터 추가 (좌표/포즈 검수 전)
 - [ ] Vertex Morph 변환 및 적용
 - [ ] 헤어/의상 물리 및 게임 애니메이션 검수
