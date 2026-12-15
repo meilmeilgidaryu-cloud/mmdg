@@ -31,12 +31,12 @@ func _run() -> void:
     if model == null:
         _fail("Converted Cammy model was not attached; refusing capsule-only build.")
     else:
-        if _find_mesh(model) == null:
-            _fail("Converted character has no MeshInstance3D.")
         if retargeter == null or not retargeter.is_ready():
             _fail("Real CC0 motion retargeter was not initialized.")
         elif retargeter.get_target_skeleton() == null:
             _fail("Retargeted Cammy Skeleton3D is not attached.")
+        elif _find_mesh(retargeter.get_target_skeleton()) == null:
+            _fail("Cammy mesh is not bound beneath the retargeted skeleton.")
         elif retargeter.get_animation_count() < 20:
             _fail("Too few authored animation clips were imported: %d" % retargeter.get_animation_count())
 
