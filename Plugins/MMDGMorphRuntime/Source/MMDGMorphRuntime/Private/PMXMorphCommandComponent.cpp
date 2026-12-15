@@ -1,6 +1,7 @@
 #include "PMXMorphCommandComponent.h"
 
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Dom/JsonObject.h"
 #include "Serialization/JsonReader.h"
