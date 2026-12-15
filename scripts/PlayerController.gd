@@ -1,41 +1,73 @@
 extends CharacterBody3D
 class_name MMDGPlayerController
 
-@export var walk_speed: float = 5.2
-@export var run_speed: float = 8.2
-@export var ground_acceleration: float = 24.0
-@export var air_acceleration: float = 8.0
+@export var walk_speed: float = 3.8
+@export var run_speed: float = 6.2
+@export var ground_acceleration: float = 22.0
+@export var air_acceleration: float = 7.0
 @export var jump_velocity: float = 5.2
-@export var mouse_sensitivity: float = 0.0022
-@export var pitch_limit_degrees: float = 72.0
+@export var mouse_sensitivity: float = 0.0024
+@export var pitch_limit_degrees: float = 68.0
+@export var camera_distance: float = 4.2
+@export var camera_min_distance: float = 2.2
+@export var camera_max_distance: float = 7.0
 @export_file("*.json") var pmx_material_sidecar: String = "res://characters/player.skin.json"
 @export_dir var pmx_texture_directory: String = "res://characters/source"
-@export_file("*.json") var pmx_morph_commands: String = ""
 
 @onready var camera_pivot: Node3D = $CameraPivot
+@onready var spring_arm: SpringArm3D = $CameraPivot/SpringArm3D
+@onready var camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
 @onready var placeholder_visual: MeshInstance3D = $PlaceholderVisual
 
 var _gravity: float = float(ProjectSettings.get_setting("physics/3d/default_gravity"))
+var _character_model: Node3D
+var _animator: PMXProceduralAnimator
+var _camera_yaw: float = 0.0
+var _camera_pitch: float = deg_to_rad(-10.0)
+var _camera_distance: float = 4.2
+var _model_ready: bool = false
 
 func _ready() -> void:
     _install_default_input_map()
+    _camera_distance = camera_distance
+    # The orbit rig must not inherit the character's facing rotation.
+    camera_pivot.top_level = true
+    camera_pivot.global_position = global_position + Vector3.UP * 1.48
+    camera_pivot.rotation = Vector3(_camera_pitch, _camera_yaw, 0.0)
+    spring_arm.spring_length = _camera_distance
+    camera.current = true
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
     _try_attach_imported_character()
 
+func _process(_delta: float) -> void:
+    camera_pivot.global_position = global_position + Vector3.UP * 1.48
+    camera_pivot.rotation = Vector3(_camera_pitch, _camera_yaw, 0.0)
+
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-        camera_pivot.rotate_y(-event.relative.x * mouse_sensitivity)
-        camera_pivot.rotation.x = clampf(
-            camera_pivot.rotation.x - event.relative.y * mouse_sensitivity,
+        _camera_yaw -= event.relative.x * mouse_sensitivity
+        _camera_pitch = clampf(
+            _camera_pitch - event.relative.y * mouse_sensitivity,
             deg_to_rad(-pitch_limit_degrees),
-            deg_to_rad(pitch_limit_degrees)
+            deg_to_rad(35.0)
         )
     elif event is InputEventKey and event.pressed and not event.echo:
         if event.keycode == KEY_ESCAPE:
             Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+        elif event.keycode == KEY_R:
+            _camera_yaw = 0.0
+            _camera_pitch = deg_to_rad(-10.0)
+            _camera_distance = camera_distance
+            spring_arm.spring_length = _camera_distance
     elif event is InputEventMouseButton and event.pressed:
         if event.button_index == MOUSE_BUTTON_LEFT:
             Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+        elif event.button_index == MOUSE_BUTTON_WHEEL_UP:
+            _camera_distance = maxf(camera_min_distance, _camera_distance - 0.35)
+            spring_arm.spring_length = _camera_distance
+        elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+            _camera_distance = minf(camera_max_distance, _camera_distance + 0.35)
+            spring_arm.spring_length = _camera_distance
 
 func _physics_process(delta: float) -> void:
     if not is_on_floor():
@@ -44,25 +76,29 @@ func _physics_process(delta: float) -> void:
         velocity.y = jump_velocity
 
     var input_axis := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-    var forward := -camera_pivot.global_basis.z
-    var right := camera_pivot.global_basis.x
-    forward.y = 0.0
-    right.y = 0.0
-    forward = forward.normalized()
-    right = right.normalized()
-    var wish_direction := (right * input_axis.x - forward * input_axis.y).normalized()
+    var camera_basis := Basis(Vector3.UP, _camera_yaw)
+    var forward := -camera_basis.z
+    var right := camera_basis.x
+    var wish_direction := (right * input_axis.x + forward * -input_axis.y).normalized()
 
-    var target_speed := run_speed if Input.is_action_pressed("sprint") else walk_speed
+    var moving := wish_direction.length_squared() > 0.001
+    var running := moving and Input.is_action_pressed("sprint")
+    var target_speed := run_speed if running else walk_speed
     var acceleration := ground_acceleration if is_on_floor() else air_acceleration
     var target_velocity := wish_direction * target_speed
     velocity.x = move_toward(velocity.x, target_velocity.x, acceleration * delta)
     velocity.z = move_toward(velocity.z, target_velocity.z, acceleration * delta)
 
-    if wish_direction.length_squared() > 0.001:
+    if moving:
         var target_yaw := atan2(-wish_direction.x, -wish_direction.z)
-        rotation.y = lerp_angle(rotation.y, target_yaw, minf(1.0, delta * 12.0))
+        rotation.y = lerp_angle(rotation.y, target_yaw, minf(1.0, delta * 14.0))
 
     move_and_slide()
+
+    if _animator != null:
+        _animator.motion_speed = Vector2(velocity.x, velocity.z).length()
+        _animator.is_airborne = not is_on_floor()
+        _animator.is_running = running
 
 func _install_default_input_map() -> void:
     var bindings := {
@@ -82,78 +118,106 @@ func _install_default_input_map() -> void:
             InputMap.action_add_event(action_name, key_event)
 
 func _try_attach_imported_character() -> void:
-    # Drop a legally usable, game-ready GLB at this path to replace the capsule.
     var model_path := "res://characters/player.glb"
     if not ResourceLoader.exists(model_path):
+        push_error("PLAYER MODEL MISSING: " + model_path)
         return
     var packed_model := load(model_path) as PackedScene
     if packed_model == null:
-        push_warning("Character GLB exists but did not import as a PackedScene.")
+        push_error("PLAYER MODEL IMPORT FAILED: player.glb is not a PackedScene.")
         return
-    var model_instance := packed_model.instantiate()
-    add_child(model_instance)
-    var material_driver := _install_pmx_materials(model_instance)
-    var bone_driver := _install_pmx_bone_driver(model_instance)
-    _install_pmx_ik_driver(model_instance)
-    _install_pmx_physics(model_instance)
-    if not pmx_morph_commands.is_empty() and FileAccess.file_exists(pmx_morph_commands):
-        var morph_runtime := PMXMorphRuntime.new()
-        morph_runtime.name = "PMXMorphRuntime"
-        morph_runtime.material_driver = material_driver
-        morph_runtime.bone_driver = bone_driver
-        add_child(morph_runtime)
-        morph_runtime.apply_commands_file(pmx_morph_commands)
-    placeholder_visual.visible = false
 
-func _install_pmx_materials(model_root: Node) -> PMXMaterialMorphDriver:
+    var model_instance := packed_model.instantiate() as Node3D
+    if model_instance == null:
+        push_error("PLAYER MODEL ROOT IS NOT Node3D.")
+        return
+    model_instance.name = "CammyCharacter"
+    add_child(model_instance)
+    _character_model = model_instance
+
+    var mesh_nodes: Array[MeshInstance3D] = []
+    _collect_mesh_instances(model_instance, mesh_nodes)
+    var skeleton := _find_skeleton(model_instance)
+    if mesh_nodes.is_empty() or skeleton == null:
+        push_error("PLAYER MODEL INVALID: meshes=%d skeleton=%s" % [mesh_nodes.size(), str(skeleton != null)])
+        model_instance.queue_free()
+        _character_model = null
+        return
+
+    _fit_model_to_player_capsule(model_instance, mesh_nodes)
+    var material_driver := _install_pmx_materials(model_instance, mesh_nodes)
+    _install_pmx_bone_driver(model_instance, skeleton)
+    _install_pmx_ik_driver(model_instance, skeleton)
+    _install_pmx_physics(model_instance, skeleton)
+    _animator = PMXProceduralAnimator.new()
+    _animator.name = "PMXProceduralAnimator"
+    _animator.configure(skeleton, pmx_material_sidecar)
+    add_child(_animator)
+
+    placeholder_visual.visible = false
+    _model_ready = true
+    print("PLAYER MODEL READY: meshes=%d bones=%d materials=%d" % [
+        mesh_nodes.size(), skeleton.get_bone_count(), material_driver.pmx_materials.size() if material_driver != null else 0
+    ])
+
+func _fit_model_to_player_capsule(model_root: Node3D, meshes: Array[MeshInstance3D]) -> void:
+    var combined := AABB()
+    var has_bounds := false
+    var root_inverse := model_root.global_transform.affine_inverse()
+    for mesh_instance in meshes:
+        if mesh_instance.mesh == null:
+            continue
+        var local_transform := root_inverse * mesh_instance.global_transform
+        var mesh_bounds: AABB = mesh_instance.mesh.get_aabb() * local_transform
+        if not has_bounds:
+            combined = mesh_bounds
+            has_bounds = true
+        else:
+            combined = combined.merge(mesh_bounds)
+    if not has_bounds or combined.size.y <= 0.001:
+        push_error("PLAYER MODEL HAS INVALID BOUNDS; refusing to hide fallback visual.")
+        return
+    var target_height := 1.72
+    var scale_factor := target_height / combined.size.y
+    model_root.scale = Vector3.ONE * scale_factor
+    model_root.position.y = -combined.position.y * scale_factor
+    print("PLAYER MODEL FIT: source_height=%.4f scale=%.5f" % [combined.size.y, scale_factor])
+
+func _install_pmx_materials(model_root: Node, meshes: Array[MeshInstance3D]) -> PMXMaterialMorphDriver:
     if pmx_material_sidecar.is_empty() or not FileAccess.file_exists(pmx_material_sidecar):
-        return null
-    var meshes: Array[MeshInstance3D] = []
-    _collect_mesh_instances(model_root, meshes)
-    if meshes.is_empty():
-        push_warning("Player: Imported character contains no MeshInstance3D nodes.")
+        push_warning("PMX material sidecar missing; using imported GLB materials.")
         return null
     var material_driver := PMXMaterialMorphDriver.new()
     material_driver.name = "PMXMaterialMorphDriver"
     material_driver.target_mesh_instances = meshes
     add_child(material_driver)
     if not material_driver.load_materials_from_sidecar(pmx_material_sidecar, pmx_texture_directory):
-        push_warning("Player: PMX material sidecar could not be applied: " + pmx_material_sidecar)
+        push_warning("PMX material sidecar could not be applied.")
         material_driver.queue_free()
         return null
     return material_driver
 
-func _install_pmx_bone_driver(model_root: Node) -> PMXBoneMorphDriver:
+func _install_pmx_bone_driver(_model_root: Node, skeleton: Skeleton3D) -> void:
     if pmx_material_sidecar.is_empty() or not FileAccess.file_exists(pmx_material_sidecar):
-        return null
-    var skeleton := _find_skeleton(model_root)
-    if skeleton == null:
-        push_warning("Player: Imported character contains no Skeleton3D node.")
-        return null
+        return
     var bone_driver := PMXBoneMorphDriver.new()
     bone_driver.name = "PMXBoneMorphDriver"
     if not bone_driver.configure_from_sidecar(pmx_material_sidecar, skeleton):
-        push_warning("Player: PMX bone mapping could not be configured.")
         bone_driver.free()
-        return null
+        return
     skeleton.add_child(bone_driver)
-    return bone_driver
 
-func _install_pmx_ik_driver(model_root: Node) -> PMXIKDriver:
+func _install_pmx_ik_driver(_model_root: Node, skeleton: Skeleton3D) -> void:
     if pmx_material_sidecar.is_empty() or not FileAccess.file_exists(pmx_material_sidecar):
-        return null
-    var skeleton := _find_skeleton(model_root)
-    if skeleton == null:
-        return null
+        return
     var ik_driver := PMXIKDriver.new()
     ik_driver.name = "PMXIKDriver"
     if not ik_driver.configure_from_sidecar(pmx_material_sidecar, skeleton):
         ik_driver.free()
-        return null
+        return
     skeleton.add_child(ik_driver)
-    return ik_driver
 
-func _install_pmx_physics(model_root: Node) -> void:
+func _install_pmx_physics(model_root: Node, skeleton: Skeleton3D) -> void:
     if pmx_material_sidecar.is_empty() or not FileAccess.file_exists(pmx_material_sidecar):
         return
     var physics_driver := PMXPhysicsDriver.new()
@@ -162,7 +226,7 @@ func _install_pmx_physics(model_root: Node) -> void:
     if physics_driver.build_from_sidecar(pmx_material_sidecar) == 0:
         physics_driver.queue_free()
         return
-    physics_driver.configure_skeleton(_find_skeleton(model_root), pmx_material_sidecar)
+    physics_driver.configure_skeleton(skeleton, pmx_material_sidecar)
 
 func _find_skeleton(node: Node) -> Skeleton3D:
     if node is Skeleton3D:
