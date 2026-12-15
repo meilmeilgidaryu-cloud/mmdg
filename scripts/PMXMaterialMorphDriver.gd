@@ -146,6 +146,7 @@ func _capture_material_values(material: Material) -> Dictionary:
         values["diffuse"] = standard.albedo_color
         values["specular"] = standard.metallic_specular
         values["roughness"] = standard.roughness
+        values["transparency"] = standard.transparency
         values["specular_power"] = float(material.get_meta("pmx_specular_power", 0.0))
         values["ambient"] = standard.emission
     elif material is ShaderMaterial:
@@ -161,6 +162,7 @@ func _write_material_values(material: Material, values: Dictionary) -> void:
         if values.has("diffuse"): standard.albedo_color = values["diffuse"]
         if values.has("specular"): standard.metallic_specular = float(values["specular"])
         if values.has("roughness"): standard.roughness = float(values["roughness"])
+        if values.has("transparency"): standard.transparency = values["transparency"]
         if values.has("ambient"): standard.emission = values["ambient"]
     elif material is ShaderMaterial:
         var shader := material as ShaderMaterial
@@ -173,6 +175,8 @@ func _apply_material_command(material: Material, command: Dictionary) -> void:
         var standard := material as StandardMaterial3D
         if command.has("diffuse"):
             standard.albedo_color = _multiply_color(standard.albedo_color, command["diffuse"])
+            if standard.albedo_color.a < 0.999:
+                standard.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
         if command.has("specular"):
             var specular: Array = command["specular"]
             if specular.size() >= 3:
