@@ -188,6 +188,13 @@ jobs:
           & $env:GODOT_EXE --headless --editor --path . --import --quit
           if ($LASTEXITCODE -ne 0) { throw "Godot import failed: $LASTEXITCODE" }
 
+      - name: Inspect imported humanoid animation scenes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & $env:GODOT_EXE --headless --path . --script res://tests/inspect_animation_import.gd
+          if ($LASTEXITCODE -ne 0) { throw "Godot animation import inspection failed: $LASTEXITCODE" }
+
       - name: Runtime smoke test (character, skeleton, camera and movement)
         shell: pwsh
         run: |
