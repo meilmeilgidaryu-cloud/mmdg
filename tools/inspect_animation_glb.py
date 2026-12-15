@@ -46,6 +46,8 @@ def inspect_glb(path: Path) -> dict:
     return {"file": str(path), "nodes": len(nodes), "skins": skins, "animations": animations}
 
 def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     root = Path(sys.argv[1])
     glbs = [root] if root.is_file() and root.suffix.lower() == ".glb" else sorted(root.rglob("*.glb"))
     if not glbs:
