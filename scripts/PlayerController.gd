@@ -94,7 +94,7 @@ func _try_attach_imported_character() -> void:
     add_child(model_instance)
     var material_driver := _install_pmx_materials(model_instance)
     var bone_driver := _install_pmx_bone_driver(model_instance)
-    var ik_driver := _install_pmx_ik_driver(model_instance)
+    _install_pmx_ik_driver(model_instance)
     _install_pmx_physics(model_instance)
     if not pmx_morph_commands.is_empty() and FileAccess.file_exists(pmx_morph_commands):
         var morph_runtime := PMXMorphRuntime.new()
