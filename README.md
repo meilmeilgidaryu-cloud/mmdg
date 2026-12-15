@@ -21,6 +21,7 @@ Windows PC용 현대 판타지 3인칭 3D 액션 RPG 프로젝트입니다.
 
 ## 문서
 - [게임 디자인](docs/GAME_DESIGN.md)
+- [Godot 빠른 시작 및 Windows 빌드](docs/GODOT_QUICKSTART.md)
 - [Godot 기술 아키텍처](docs/TECHNICAL_ARCHITECTURE.md)
 - [MMD 캐릭터 통합 파이프라인](docs/MMD_PIPELINE.md)
 - [업로드 모델 구조 분석](docs/MMD_MODEL_ANALYSIS.md)
