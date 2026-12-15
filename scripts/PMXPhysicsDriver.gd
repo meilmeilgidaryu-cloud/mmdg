@@ -74,6 +74,35 @@ func configure_skeleton(target_skeleton: Skeleton3D, sidecar_path: String) -> vo
         _bone_modifier.configure(_skeleton, physics_bodies, physics_bone_indices, physics_offsets)
         _skeleton.add_child(_bone_modifier)
 
+## Apply PMX 2.1 impulse-morph events once at the caller's trigger point.
+## The command evaluator supplies weighted vectors in PMX source coordinates.
+func apply_impulse_commands(commands: Array, source_to_godot_basis: Basis = Basis.IDENTITY) -> int:
+    if is_zero_approx(source_to_godot_basis.determinant()):
+        push_error("PMXPhysicsDriver: Impulse basis is singular.")
+        return 0
+    var applied := 0
+    var basis_map := source_to_godot_basis.orthonormalized()
+    for command in commands:
+        if typeof(command) != TYPE_DICTIONARY:
+            continue
+        var body_index := int(command.get("rigid_body_index", -1))
+        var body := _body_nodes_by_source_index.get(body_index) as RigidBody3D
+        if body == null or not is_instance_valid(body):
+            continue
+        var velocity_values: Array = command.get("velocity", [])
+        var torque_values: Array = command.get("torque", [])
+        if velocity_values.size() != 3 or torque_values.size() != 3:
+            push_warning("PMXPhysicsDriver: Ignoring malformed impulse command for body %d." % body_index)
+            continue
+        var velocity := basis_map * _vector3(velocity_values)
+        var torque := basis_map * _vector3(torque_values)
+        if bool(command.get("local_flag", false)):
+            velocity = body.global_basis * velocity
+            torque = body.global_basis * torque
+        body.apply_central_impulse(velocity)
+        body.apply_torque_impulse(torque)
+        applied += 1
+    return applied
 func _sync_bone_follow_bodies() -> void:
     if _skeleton == null:
         return
