@@ -8,6 +8,40 @@ class_name PMXPhysicsDriver
 
 var _bodies: Array[PhysicsBody3D] = []
 var _body_nodes_by_source_index: Dictionary = {}
+var _skeleton: Skeleton3D
+var _bone_follow_offsets: Array[Dictionary] = []
+
+func configure_skeleton(target_skeleton: Skeleton3D) -> void:
+    _skeleton = target_skeleton
+    _bone_follow_offsets.clear()
+    if _skeleton == null:
+        return
+    var source_to_target: Dictionary = {}
+    for body in _bodies:
+        if int(body.get_meta("pmx_mode", -1)) != 0:
+            continue
+        var source_bone := int(body.get_meta("pmx_bone_index", -1))
+        if source_bone < 0:
+            continue
+        var target_bone := source_to_target.get(source_bone, -1)
+        if target_bone < 0:
+            continue
+        var skeleton_space_body := _skeleton.global_transform.affine_inverse() * body.global_transform
+        var bone_pose := _skeleton.get_bone_global_pose(target_bone)
+        _bone_follow_offsets.append({
+            "body": body,
+            "bone_index": target_bone,
+            "offset": bone_pose.affine_inverse() * skeleton_space_body
+        })
+
+func _process(_delta: float) -> void:
+    if _skeleton == null:
+        return
+    for follow in _bone_follow_offsets:
+        var body: PhysicsBody3D = follow["body"]
+        if not is_instance_valid(body):
+            continue
+        body.global_transform = _skeleton.global_transform * _skeleton.get_bone_global_pose(int(follow["bone_index"])) * follow["offset"]
 
 func build_from_sidecar(sidecar_path: String) -> int:
     for body_node in _bodies:
@@ -87,6 +121,8 @@ func _create_body(source: Dictionary) -> PhysicsBody3D:
 
     var body_name := String(source.get("name", "PMX_RigidBody_%d" % int(source.get("index", -1))))
     body.name = body_name.validate_node_name()
+    body.set_meta("pmx_mode", mode)
+    body.set_meta("pmx_bone_index", int(source.get("bone_index", -1)))
     body.position = _vector3(source.get("position", [0.0, 0.0, 0.0]))
     body.rotation = _vector3(source.get("rotation", [0.0, 0.0, 0.0]))
     var group := clampi(int(source.get("collision_group", 0)), 0, 15)
