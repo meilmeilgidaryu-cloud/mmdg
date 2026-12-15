@@ -1,23 +1,64 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/Player.tscn" id="1_player"]
 
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial"]
+sky_top_color = Color(0.12, 0.22, 0.38, 1)
+sky_horizon_color = Color(0.62, 0.72, 0.82, 1)
+ground_bottom_color = Color(0.055, 0.065, 0.085, 1)
+ground_horizon_color = Color(0.24, 0.29, 0.34, 1)
+sun_angle_max = 18.0
+sun_curve = 0.12
+
+[sub_resource type="Sky" id="Sky"]
+sky_material = SubResource("SkyMaterial")
+
+[sub_resource type="Environment" id="Environment"]
+background_mode = 2
+background_color = Color(0.16, 0.22, 0.31, 1)
+sky = SubResource("Sky")
+ambient_light_source = 3
+ambient_light_color = Color(0.66, 0.74, 0.86, 1)
+ambient_light_energy = 0.72
+tonemap_mode = 2
+glow_enabled = true
+glow_intensity = 0.22
+reflected_light_source = 1
+
 [sub_resource type="BoxShape3D" id="FloorShape"]
-size = Vector3(80, 1, 80)
+size = Vector3(100, 1, 100)
 
 [sub_resource type="BoxMesh" id="FloorMesh"]
-size = Vector3(80, 1, 80)
+size = Vector3(100, 1, 100)
 
 [sub_resource type="StandardMaterial3D" id="FloorMaterial"]
-albedo_color = Color(0.12, 0.15, 0.18, 1)
-roughness = 0.92
+albedo_color = Color(0.12, 0.16, 0.20, 1)
+roughness = 0.82
+metallic = 0.08
 
-[node name="MMDGPrototype" type="Node3D"]
+[sub_resource type="StandardMaterial3D" id="AccentMaterial"]
+albedo_color = Color(0.20, 0.42, 0.52, 1)
+roughness = 0.58
+metallic = 0.18
 
-[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
-rotation_degrees = Vector3(-52, -28, 0)
-light_energy = 1.15
+[node name="MMDG_Cammy_Demo" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment")
+
+[node name="SunKey" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-48, -32, 0)
+light_color = Color(1, 0.91, 0.78, 1)
+light_energy = 1.35
 shadow_enabled = true
+directional_shadow_max_distance = 55.0
+directional_shadow_mode = 1
+
+[node name="SkyFill" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(28, 145, 0)
+light_color = Color(0.48, 0.65, 1, 1)
+light_energy = 0.38
+shadow_enabled = false
 
 [node name="Floor" type="StaticBody3D" parent="."]
 position = Vector3(0, -0.5, 0)
@@ -25,14 +66,47 @@ position = Vector3(0, -0.5, 0)
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Floor"]
 shape = SubResource("FloorShape")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Floor"]
+[node name="FloorMesh" type="MeshInstance3D" parent="Floor"]
 mesh = SubResource("FloorMesh")
 surface_material_override/0 = SubResource("FloorMaterial")
 
 [node name="Player" parent="." instance=ExtResource("1_player")]
 position = Vector3(0, 0, 0)
 
-[node name="PrototypeInfo" type="Label3D" parent="."]
-position = Vector3(0, 2.2, -7)
-text = "MMDG  |  Godot 4.8  |  Prototype Blockout"
-font_size = 48
+[node name="ArenaNorth" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.8, -12)
+mesh = SubResource("BoxMesh")
+scale = Vector3(0.12, 1.6, 0.08)
+material_override = SubResource("AccentMaterial")
+
+[node name="ArenaWest" type="MeshInstance3D" parent="."]
+position = Vector3(-12, 0.8, 0)
+mesh = SubResource("BoxMesh")
+scale = Vector3(0.08, 1.6, 0.12)
+material_override = SubResource("AccentMaterial")
+
+[node name="ArenaEast" type="MeshInstance3D" parent="."]
+position = Vector3(12, 0.8, 0)
+mesh = SubResource("BoxMesh")
+scale = Vector3(0.08, 1.6, 0.12)
+material_override = SubResource("AccentMaterial")
+
+[node name="ArenaSouth" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.8, 12)
+mesh = SubResource("BoxMesh")
+scale = Vector3(0.12, 1.6, 0.08)
+material_override = SubResource("AccentMaterial")
+
+[node name="DemoTitle" type="Label3D" parent="."]
+position = Vector3(0, 3.0, -10.8)
+text = "CAMMY  /  PLAYABLE CHARACTER TEST"
+font_size = 42
+pixel_size = 0.004
+modulate = Color(0.75, 0.9, 1, 1)
+
+[node name="DemoControls" type="Label3D" parent="."]
+position = Vector3(0, 2.0, -10.8)
+text = "WASD MOVE   SHIFT RUN   SPACE JUMP   MOUSE ORBIT   WHEEL ZOOM   ESC RELEASE"
+font_size = 20
+pixel_size = 0.004
+modulate = Color(0.82, 0.88, 0.95, 1)
