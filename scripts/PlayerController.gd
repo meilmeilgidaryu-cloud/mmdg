@@ -92,13 +92,20 @@ func _try_attach_imported_character() -> void:
         return
     var model_instance := packed_model.instantiate()
     add_child(model_instance)
-    _install_pmx_materials(model_instance)
-    _install_pmx_bone_driver(model_instance)
+    var material_driver := _install_pmx_materials(model_instance)
+    var bone_driver := _install_pmx_bone_driver(model_instance)
+    if not pmx_morph_commands.is_empty() and FileAccess.file_exists(pmx_morph_commands):
+        var morph_runtime := PMXMorphRuntime.new()
+        morph_runtime.name = "PMXMorphRuntime"
+        morph_runtime.material_driver = material_driver
+        morph_runtime.bone_driver = bone_driver
+        add_child(morph_runtime)
+        morph_runtime.apply_commands_file(pmx_morph_commands)
     placeholder_visual.visible = false
 
-func _install_pmx_materials(model_root: Node) -> void:
+func _install_pmx_materials(model_root: Node) -> PMXMaterialMorphDriver:
     if pmx_material_sidecar.is_empty() or not FileAccess.file_exists(pmx_material_sidecar):
-        return
+        return null
     var meshes: Array[MeshInstance3D] = []
     _collect_mesh_instances(model_root, meshes)
     if meshes.is_empty():
@@ -111,10 +118,12 @@ func _install_pmx_materials(model_root: Node) -> void:
     if not material_driver.load_materials_from_sidecar(pmx_material_sidecar, pmx_texture_directory):
         push_warning("Player: PMX material sidecar could not be applied: " + pmx_material_sidecar)
         material_driver.queue_free()
+        return null
+    return material_driver
 
-func _install_pmx_bone_driver(model_root: Node) -> void:
+func _install_pmx_bone_driver(model_root: Node) -> PMXBoneMorphDriver:
     if pmx_material_sidecar.is_empty() or not FileAccess.file_exists(pmx_material_sidecar):
-        return
+        return null
     var skeleton := _find_skeleton(model_root)
     if skeleton == null:
         push_warning("Player: Imported character contains no Skeleton3D node.")
@@ -124,10 +133,9 @@ func _install_pmx_bone_driver(model_root: Node) -> void:
     if not bone_driver.configure_from_sidecar(pmx_material_sidecar, skeleton):
         push_warning("Player: PMX bone mapping could not be configured.")
         bone_driver.free()
-        return
+        return null
     add_child(bone_driver)
-    if not pmx_morph_commands.is_empty() and FileAccess.file_exists(pmx_morph_commands):
-        bone_driver.apply_commands_file(pmx_morph_commands)
+    return bone_driver
 
 func _find_skeleton(node: Node) -> Skeleton3D:
     if node is Skeleton3D:
