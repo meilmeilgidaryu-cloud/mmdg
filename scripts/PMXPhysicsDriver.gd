@@ -40,7 +40,7 @@ func configure_skeleton(target_skeleton: Skeleton3D, sidecar_path: String) -> vo
         var source_bone := int(body.get_meta("pmx_bone_index", -1))
         if source_bone < 0:
             continue
-        var target_bone := source_to_target.get(source_bone, -1)
+        var target_bone: int = int(source_to_target.get(source_bone, -1))
         if target_bone < 0:
             continue
         var skeleton_space_body := _skeleton.global_transform.affine_inverse() * body.global_transform
