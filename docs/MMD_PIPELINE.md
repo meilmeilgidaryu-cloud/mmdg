@@ -63,7 +63,8 @@ Plugins/MMDGMorphRuntime와 tools/ue5는 이전 엔진 실험 코드다. 현재 
 - [ ] 실제 캐릭터 GLB 임포트 및 화면 검수
 - [ ] 본 축/스케일/웨이트 검수
 - [x] Bone Morph 명령의 Godot Skeleton3D 초기 어댑터 추가 (좌표/포즈 검수 전)
-- [x] Material Morph 명령의 Godot Material/ShaderMaterial 초기 어댑터 추가 (재질 인덱스 연결 및 시각 검수 전)\n- [x] PMX 재질 기본 파라미터를 sidecar에 보존하고 Godot mesh surface override 연결 경로 추가
+- [x] Material Morph 명령의 Godot Material/ShaderMaterial 초기 어댑터 추가 (재질 인덱스 연결 및 시각 검수 전)
+- [x] PMX 재질 기본 파라미터를 sidecar에 보존하고 Godot mesh surface override 연결 경로 추가
 - [x] Sidecar 기반 Godot 재질 생성 및 diffuse 텍스처 경로 로딩 초기 구현
 - [x] 빈 PMX 재질 슬롯을 고려한 PMX material ↔ GLB surface 인덱스 매핑
 - [x] 플레이어 캐릭터 GLB 연결 시 sidecar 기반 재질 자동 적용
