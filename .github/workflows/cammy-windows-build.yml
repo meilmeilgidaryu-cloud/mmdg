@@ -101,6 +101,15 @@ jobs:
           python tools/inspect_animation_glb.py $destination
           if ($LASTEXITCODE -ne 0) { throw "CC0 animation asset inspection failed: $LASTEXITCODE" }
 
+      - name: Merge CC0 motion clips onto a single skinned humanoid rig
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python tools/merge_animation_glbs.py --base characters/animation_source/KinemIQ_Mannequin.glb --clips characters/animation_source/GLB --output characters/animation_source/retarget_source.glb
+          if ($LASTEXITCODE -ne 0) { throw "Humanoid animation GLB merge failed: $LASTEXITCODE" }
+          python tools/inspect_animation_glb.py characters/animation_source/retarget_source.glb
+          if ($LASTEXITCODE -ne 0) { throw "Merged humanoid animation validation failed: $LASTEXITCODE" }
+
       - name: Convert bundled MMD VMD motion files (optional)
         shell: pwsh
         run: |
