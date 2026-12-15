@@ -116,10 +116,10 @@ func apply_commands_file(path: String) -> bool:
             var target_index := skeleton.find_bone(source_name)
             if source_index >= 0 and target_index >= 0:
                 _source_to_target_bones[source_index] = target_index
-    var basis_map := source_to_godot_basis.orthonormalized()
-    if is_zero_approx(basis_map.determinant()):
+    if is_zero_approx(source_to_godot_basis.determinant()):
         push_error("PMXBoneMorphDriver: Source-to-Godot basis is singular.")
         return false
+    var basis_map := source_to_godot_basis.orthonormalized()
     var inverse_basis := basis_map.inverse()
 
     for source_index_key in bone_commands:
