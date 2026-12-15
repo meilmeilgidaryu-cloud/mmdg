@@ -11,9 +11,6 @@ var _body_nodes_by_source_index: Dictionary = {}
 var _skeleton: Skeleton3D
 var _bone_follow_offsets: Array[Dictionary] = []
 
-func _ready() -> void:
-    process_priority = 100
-
 func configure_skeleton(target_skeleton: Skeleton3D, sidecar_path: String) -> void:
     _skeleton = target_skeleton
     _bone_follow_offsets.clear()
@@ -52,6 +49,7 @@ func configure_skeleton(target_skeleton: Skeleton3D, sidecar_path: String) -> vo
             "bone_index": target_bone,
             "offset": bone_pose.affine_inverse() * skeleton_space_body
         })
+    _sync_bone_follow_bodies()
 
 func _sync_bone_follow_bodies() -> void:
     if _skeleton == null:
