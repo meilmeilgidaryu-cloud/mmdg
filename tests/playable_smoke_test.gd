@@ -26,19 +26,19 @@ func _run() -> void:
         return
 
     var animator: PMXProceduralAnimator = null
-    if not player.has_node("CammyCharacter"):
+    var retargeter: PMXMotionRetargeter = _find_motion_retargeter(player)
+    var model := player.find_child("CammyCharacter", true, false) as Node3D
+    if model == null:
         _fail("Converted Cammy model was not attached; refusing capsule-only build.")
-    if player.has_node("CammyCharacter"):
-        var model := player.get_node("CammyCharacter")
+    else:
         if _find_mesh(model) == null:
             _fail("Converted character has no MeshInstance3D.")
         if _find_skeleton(model) == null:
             _fail("Converted character has no Skeleton3D.")
-        animator = _find_animator(player) as PMXProceduralAnimator
-        if animator == null:
-            _fail("Procedural locomotion controller was not created.")
-        elif animator.get_mapped_bone_count() < 10:
-            _fail("Full-body animator mapped too few body bones: %d" % animator.get_mapped_bone_count())
+        if retargeter == null or not retargeter.is_ready():
+            _fail("Real CC0 motion retargeter was not initialized.")
+        elif retargeter.get_animation_count() < 20:
+            _fail("Too few authored animation clips were imported: %d" % retargeter.get_animation_count())
 
     var camera := player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
     if camera == null or not camera.current:
@@ -46,8 +46,8 @@ func _run() -> void:
 
     var skeleton_before: Array[Quaternion] = []
     var test_skeleton: Skeleton3D = null
-    if player.has_node("CammyCharacter"):
-        test_skeleton = _find_skeleton(player.get_node("CammyCharacter"))
+    if model != null:
+        test_skeleton = _find_skeleton(model)
     if test_skeleton != null:
         for bone_index in range(test_skeleton.get_bone_count()):
             skeleton_before.append(test_skeleton.get_bone_pose_rotation(bone_index))
@@ -67,8 +67,10 @@ func _run() -> void:
             _fail("Visible locomotion pose was not applied; maximum bone rotation delta %.4f rad." % maximum_pose_delta)
         else:
             print("FULL_BODY_MOTION_PASS: maximum bone rotation delta=%.3f rad" % maximum_pose_delta)
-        if animator != null:
-            print("VMD_RUNTIME_READY: bone_tracks=%d morph_tracks=%d (zero means no VMD asset was supplied)" % [animator.get_vmd_track_count(), animator.get_vmd_morph_track_count()])
+        if retargeter != null and retargeter.is_ready():
+            if retargeter.get_current_animation() != "Walk_forwards":
+                _fail("Movement did not switch the real animation clip to Walk_forwards: " + retargeter.get_current_animation())
+            print("CC0_MOTION_RETARGET_PASS: clips=%d active=%s" % [retargeter.get_animation_count(), retargeter.get_current_animation()])
     if travel < 0.15 or travel > 6.0:
         _fail("WASD movement speed is outside the expected range; measured travel %.3f m in 48 physics frames." % travel)
 
@@ -81,6 +83,15 @@ func _run() -> void:
         quit(0)
     else:
         await _finish()
+
+func _find_motion_retargeter(node: Node) -> PMXMotionRetargeter:
+    if node is PMXMotionRetargeter:
+        return node as PMXMotionRetargeter
+    for child in node.get_children():
+        var found := _find_motion_retargeter(child)
+        if found != null:
+            return found
+    return null
 
 func _find_animator(node: Node) -> PMXProceduralAnimator:
     if node is PMXProceduralAnimator:
