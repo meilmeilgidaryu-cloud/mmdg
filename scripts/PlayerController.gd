@@ -149,6 +149,8 @@ func _try_attach_imported_character() -> void:
         model_instance.queue_free()
         _character_model = null
         return
+    # PMX/MMD models conventionally face +Z; Godot character forward is -Z.
+    model_instance.rotation.y = PI
     var material_driver := _install_pmx_materials(model_instance, mesh_nodes)
     _install_pmx_bone_driver(model_instance, skeleton)
     _install_pmx_ik_driver(model_instance, skeleton)
