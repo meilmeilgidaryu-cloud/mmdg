@@ -267,8 +267,12 @@ func _create_body(source: Dictionary) -> PhysicsBody3D:
     body.position = _vector3(source.get("position", [0.0, 0.0, 0.0]))
     body.rotation = _vector3(source.get("rotation", [0.0, 0.0, 0.0]))
     var group := clampi(int(source.get("collision_group", 0)), 0, 15)
-    body.collision_layer = 1 << group
-    body.collision_mask = int(source.get("collision_mask", 0xFFFF)) & 0xFFFF
+    # Reserve Godot layer 1 for the world and layer 2 for the player.
+    # Map the 16 PMX collision groups to Godot layers 3..18 so the
+    # character controller is not shoved around by its own hit volumes.
+    body.collision_layer = 1 << (group + 2)
+    var pmx_mask := int(source.get("collision_mask", 0xFFFF)) & 0xFFFF
+    body.collision_mask = 1 | (pmx_mask << 2)
     if body.collision_layer == 0:
         body.collision_layer = default_collision_layer
 
