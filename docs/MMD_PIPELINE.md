@@ -94,7 +94,7 @@ py -3 tools/pmx_mesh_export.py "path\\to\\model.pmx"
 
 현재 범위와 주의사항:
 - SDEF/QDEF 정점은 근사 변환하지 않고 명시적으로 중단한다.
-- 본 계층과 inverse bind matrix, IK, Morph, PMX 물리는 아직 내보내지 않는다.
+- 본 이름/계층/PMX 위치/플래그와 IK 링크는 sidecar에 기록한다. inverse bind matrix, Morph, PMX 물리는 아직 내보내지 않는다.
 - OBJ 자체에는 스키닝이 없으며 스키닝 데이터는 sidecar에만 있다. 따라서 이 결과물을 Unreal Skeletal Mesh라고 부르거나 바로 게임 캐릭터로 사용할 수 있다고 간주하면 안 된다.
 - 다음 구현 단계는 PMX 본 계층/로컬 좌표와 bind pose 추출, 이후 FBX 또는 glTF 스켈레탈 메시 생성이다.
 
