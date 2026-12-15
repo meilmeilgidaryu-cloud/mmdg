@@ -82,7 +82,7 @@ static func _load_texture(texture_root: String, texture_name: String) -> Texture
     if texture_name.is_empty():
         return null
     var normalized_root := texture_root.simplify_path()
-    var normalized_texture_name := texture_name.replace("\\\\", "/")
+    var normalized_texture_name := texture_name.replace("\\", "/")
     var candidate := (normalized_root.path_join(normalized_texture_name)).simplify_path()
     if candidate != normalized_root and not candidate.begins_with(normalized_root + "/"):
         push_warning("PMXMaterialFactory: Rejected texture path outside texture root: " + texture_name)
@@ -92,7 +92,7 @@ static func _load_texture(texture_root: String, texture_name: String) -> Texture
         var root := DirAccess.open(normalized_root)
         if root == null:
             return null
-        var resolved := _find_case_insensitive(root, normalized_root, texture_name.replace("\\", "/").split("/"))
+        var resolved := _find_case_insensitive(root, normalized_root, normalized_texture_name.split("/"))
         if resolved.is_empty():
             return null
         candidate = resolved
