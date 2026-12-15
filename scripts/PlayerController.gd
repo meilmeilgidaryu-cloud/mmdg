@@ -10,6 +10,7 @@ class_name MMDGPlayerController
 @export var pitch_limit_degrees: float = 72.0
 @export_file("*.json") var pmx_material_sidecar: String = "res://characters/player.skin.json"
 @export_dir var pmx_texture_directory: String = "res://characters"
+@export_file("*.json") var pmx_morph_commands: String = ""
 
 @onready var camera_pivot: Node3D = $CameraPivot
 @onready var placeholder_visual: MeshInstance3D = $PlaceholderVisual
@@ -92,6 +93,7 @@ func _try_attach_imported_character() -> void:
     var model_instance := packed_model.instantiate()
     add_child(model_instance)
     _install_pmx_materials(model_instance)
+    _install_pmx_bone_driver(model_instance)
     placeholder_visual.visible = false
 
 func _install_pmx_materials(model_root: Node) -> void:
@@ -110,6 +112,31 @@ func _install_pmx_materials(model_root: Node) -> void:
         push_warning("Player: PMX material sidecar could not be applied: " + pmx_material_sidecar)
         material_driver.queue_free()
 
+func _install_pmx_bone_driver(model_root: Node) -> void:
+    if pmx_material_sidecar.is_empty() or not FileAccess.file_exists(pmx_material_sidecar):
+        return
+    var skeleton := _find_skeleton(model_root)
+    if skeleton == null:
+        push_warning("Player: Imported character contains no Skeleton3D node.")
+        return
+    var bone_driver := PMXBoneMorphDriver.new()
+    bone_driver.name = "PMXBoneMorphDriver"
+    if not bone_driver.configure_from_sidecar(pmx_material_sidecar, skeleton):
+        push_warning("Player: PMX bone mapping could not be configured.")
+        bone_driver.free()
+        return
+    add_child(bone_driver)
+    if not pmx_morph_commands.is_empty() and FileAccess.file_exists(pmx_morph_commands):
+        bone_driver.apply_commands_file(pmx_morph_commands)
+
+func _find_skeleton(node: Node) -> Skeleton3D:
+    if node is Skeleton3D:
+        return node as Skeleton3D
+    for child in node.get_children():
+        var found := _find_skeleton(child)
+        if found != null:
+            return found
+    return null
 func _collect_mesh_instances(node: Node, output: Array[MeshInstance3D]) -> void:
     if node is MeshInstance3D:
         output.append(node as MeshInstance3D)
