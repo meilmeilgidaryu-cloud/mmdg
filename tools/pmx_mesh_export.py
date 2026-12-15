@@ -207,6 +207,15 @@ def export_mesh(source: Path, obj_path: Path, sidecar_path: Path):
         parent = bone["parent_index"]
         if parent < -1 or parent >= bone_count or parent == bone["index"]:
             raise PMXError(f"Bone {bone['index']} has invalid parent index {parent}")
+    for vertex_id, influence in enumerate(skin):
+        if any(index < 0 or index >= bone_count
+               for index in influence["bone_indices"]):
+            raise PMXError(f"Vertex {vertex_id} references an invalid bone")
+        if not any(weight > 0 for weight in influence["weights"]):
+            raise PMXError(f"Vertex {vertex_id} has zero total skin weight")
+        if influence["type"] in (2, 4) and abs(sum(influence["weights"]) - 1.0) > 1e-3:
+            raise PMXError(f"Vertex {vertex_id} has BDEF4/QDEF weights that do not sum to one")
+
     # Morph records retain PMX-native references and offsets.
     morph_count = r.i32()
     if not 0 <= morph_count <= 1_000_000:
