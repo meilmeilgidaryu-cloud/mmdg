@@ -145,3 +145,24 @@ py -3 tools/pmx_morph_manifest.py "path\\to\\model.skin.json" --output "path\\to
 ```
 
 manifest는 본별 translation/quaternion, 재질별 파라미터, 그룹/플립 연결, 정점/UV 오프셋, 물리 impulse 항목을 구분해 기록한다. 그룹 Morph 순환 참조는 manifest 생성 단계에서 거부한다. 이 파일은 Unreal Control Rig/애니메이션 및 머티리얼 런타임 통합을 위한 중간 데이터이며, 그 자체가 실행 가능한 애니메이션 에셋은 아니다.
+
+
+## PMX Morph 런타임 명령 평가기 (초기 구현)
+
+엔진에 연결하기 전 Morph 입력값을 본/재질 명령으로 펼치는 참조 평가기를 추가했다.
+
+```powershell
+py -3 tools/pmx_morph_manifest.py "path\\to\\model.skin.json"
+py -3 tools/pmx_morph_runtime.py "path\\to\\model.morph.json" --weights "{\"2\":1.0,\"5\":0.25}" --output "runtime-commands.json"
+```
+
+- Group Morph 연결을 재귀적으로 펼치고, 직접 입력과 여러 그룹 경로의 기여를 누적한다.
+- Bone Morph의 translation을 가중 합산하고 quaternion 회전 오프셋을 identity 기준으로 보간해 순서대로 누적한다.
+- Material Morph의 PMX multiply/add operation을 구분하고, material index `-1`은 모든 재질에 적용한다.
+- manifest에 재질 개수를 기록해 전체 재질 대상 명령을 생성할 수 있게 했다.
+
+현재 제한:
+- Flip Morph 선택, Vertex/UV Morph의 실제 버퍼 갱신, 물리 impulse 발행은 아직 구현하지 않았다. 활성 Flip Morph는 잘못된 결과를 내지 않도록 명시적으로 거부한다.
+- Bone quaternion 누적은 엔진 중립 참조 정책이며 MMD 원본 런타임과 동일하다고 단정하지 않는다.
+- Material 명령은 곱셈 항등원 기준의 상대 파라미터다. Unreal 어댑터는 원본 재질 기준값과 결합해야 한다.
+- 이 도구는 Unreal Editor/게임 런타임에서 실행되는 플러그인이 아니라 중간 JSON 명령 생성기다.
