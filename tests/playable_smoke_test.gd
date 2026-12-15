@@ -41,11 +41,26 @@ func _run() -> void:
     if camera == null or not camera.current:
         _fail("Third-person camera is not active.")
 
+    var skeleton_before: Array[Quaternion] = []
+    var test_skeleton := _find_skeleton(player.get_node("CammyCharacter")) if player.has_node("CammyCharacter") else null
+    if test_skeleton != null:
+        for bone_index in range(test_skeleton.get_bone_count()):
+            skeleton_before.append(test_skeleton.get_bone_pose_rotation(bone_index))
+
     Input.action_press("move_forward")
     for _frame in range(48):
         await physics_frame
     Input.action_release("move_forward")
+    await process_frame
     var travel := Vector2(player.global_position.x, player.global_position.z).length()
+    if test_skeleton != null:
+        var pose_changed := false
+        for bone_index in range(mini(test_skeleton.get_bone_count(), skeleton_before.size())):
+            if not test_skeleton.get_bone_pose_rotation(bone_index).is_equal_approx(skeleton_before[bone_index]):
+                pose_changed = true
+                break
+        if not pose_changed:
+            _fail("Procedural walk cycle did not change any mapped skeleton pose.")
     if travel < 0.15:
         _fail("WASD movement did not move the player; measured travel %.3f m." % travel)
 
