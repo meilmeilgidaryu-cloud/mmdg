@@ -137,7 +137,7 @@ func _install_pmx_bone_driver(model_root: Node) -> PMXBoneMorphDriver:
         push_warning("Player: PMX bone mapping could not be configured.")
         bone_driver.free()
         return null
-    add_child(bone_driver)
+    skeleton.add_child(bone_driver)
     return bone_driver
 
 func _install_pmx_ik_driver(model_root: Node) -> PMXIKDriver:
@@ -151,7 +151,7 @@ func _install_pmx_ik_driver(model_root: Node) -> PMXIKDriver:
     if not ik_driver.configure_from_sidecar(pmx_material_sidecar, skeleton):
         ik_driver.free()
         return null
-    add_child(ik_driver)
+    skeleton.add_child(ik_driver)
     return ik_driver
 
 func _install_pmx_physics(model_root: Node) -> void:
