@@ -1,3 +1,5 @@
+> **레거시 문서:** 프로젝트 엔진은 Godot 4.8로 전환되었습니다. 이 문서와 tools/ue5 및 Plugins/MMDGMorphRuntime은 이전 Unreal 실험 기록이며 현재 활성 빌드 경로가 아닙니다.
+
 # Unreal Editor 빠른 연결
 
 이 저장소에는 아직 게임 프로젝트(.uproject)나 캐릭터 Skeletal Mesh 에셋이 없다. 아래 스크립트는 사용자가 가진 UE5 프로젝트에 플러그인을 설치하고 활성화하며, Blueprint 전용 프로젝트라면 최소 C++ 게임 모듈/Editor 타깃을 만든 다음 선택적으로 빌드한다.
