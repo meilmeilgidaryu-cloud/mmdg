@@ -1,6 +1,16 @@
 name: Cammy Windows Character Build
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/cammy-windows-build.yml'
+      - 'docs/Cammy - Default.zip'
+      - 'tools/**'
+      - 'scripts/**'
+      - 'project.godot'
+      - 'export_presets.cfg'
+      - 'scenes/**'
   workflow_dispatch:
 
 permissions:
