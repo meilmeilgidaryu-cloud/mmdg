@@ -33,10 +33,10 @@ func _run() -> void:
     else:
         if _find_mesh(model) == null:
             _fail("Converted character has no MeshInstance3D.")
-        if _find_skeleton(model) == null:
-            _fail("Converted character has no Skeleton3D.")
         if retargeter == null or not retargeter.is_ready():
             _fail("Real CC0 motion retargeter was not initialized.")
+        elif retargeter.get_target_skeleton() == null:
+            _fail("Retargeted Cammy Skeleton3D is not attached.")
         elif retargeter.get_animation_count() < 20:
             _fail("Too few authored animation clips were imported: %d" % retargeter.get_animation_count())
 
@@ -46,8 +46,8 @@ func _run() -> void:
 
     var skeleton_before: Array[Quaternion] = []
     var test_skeleton: Skeleton3D = null
-    if model != null:
-        test_skeleton = _find_skeleton(model)
+    if retargeter != null:
+        test_skeleton = retargeter.get_target_skeleton()
     if test_skeleton != null:
         for bone_index in range(test_skeleton.get_bone_count()):
             skeleton_before.append(test_skeleton.get_bone_pose_rotation(bone_index))
