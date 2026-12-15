@@ -11,12 +11,13 @@ Windows PC용 현대 판타지 오픈월드 3D 액션 RPG 프로젝트입니다.
 - 첫 번째 마일스톤: 제공된 MMD 캐릭터 1종을 게임 런타임에 통합하고 이동 가능한 Windows 플레이어블 프로토타입 제작
 
 ## 현재 상태
-이 저장소는 설계 및 파이프라인 준비 단계입니다. 아직 MMD 원본 모델과 Unreal Engine 프로젝트 파일이 제공되지 않았으므로, 캐릭터 변환 성공이나 Windows 실행 파일 생성은 완료된 상태가 아닙니다.
+이 저장소는 설계 및 MMD 분석/변환 파이프라인 준비 단계입니다. 사용자 제공 PMX 2종의 바이너리 구조 분석은 완료했으며, 분석 보고서는 [MMD 모델 분석](docs/MMD_MODEL_ANALYSIS.md)에 기록했습니다. 원본 모델/텍스처는 저장소에 포함하지 않았습니다. Unreal Engine 프로젝트 파일은 아직 없으므로, 엔진 임포트 성공이나 Windows 실행 파일 생성은 완료된 상태가 아닙니다.
 
 ## 문서
 - [게임 디자인 문서](docs/GAME_DESIGN.md)
 - [기술 아키텍처](docs/TECHNICAL_ARCHITECTURE.md)
 - [MMD 캐릭터 통합 파이프라인](docs/MMD_PIPELINE.md)
+- [업로드 모델 구조 분석](docs/MMD_MODEL_ANALYSIS.md)
 - [개발 로드맵](docs/ROADMAP.md)
 
 ## 시작 조건
