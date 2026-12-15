@@ -38,7 +38,7 @@ class ReaderTests(unittest.TestCase):
 
     def test_truncated_data_rejected(self):
         with self.assertRaises(PMXError):
-            Reader(b"\\x01").i32()
+            Reader(bytes([1])).i32()
 
     def test_invalid_string_length_rejected(self):
         r = Reader(struct.pack("<i", -1))
