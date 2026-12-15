@@ -12,6 +12,9 @@ Windows PC용 현대 판타지 3인칭 3D 액션 RPG 프로젝트입니다.
 ## 현재 구현
 - Godot 프로젝트 및 메인 씬 생성
 - 3인칭 CharacterBody3D 플레이어
+- 전신 절차 애니메이션: 호흡/상체 흔들림, 골반, 목·머리, 어깨·팔꿈치·손목, 다리·무릎·발끝 동작과 보행/달리기/공중 자세
+- MMD VMD 바이너리→UTF-8 모션 데이터 변환기 및 본별 키프레임/Bezier 보간 재생 런타임 추가
+- `characters/source` 아래 VMD가 있으면 Windows 빌드에서 자동 변환하고, `characters/motion/default.json`을 기본 모션으로 재생; VMD가 없으면 전신 절차 애니메이션 사용
 - 마우스 자유 시점 카메라, WASD 이동, 달리기, 점프
 - 캐릭터 GLB가 characters/player.glb에 있으면 자동으로 연결하고, 없으면 플레이스홀더 캡슐 표시
 - PMX Bone Morph와 IK를 Godot SkeletonModifier3D로 구성해 애니메이션 평가 후 적용하는 초기 런타임 추가 (실제 모델 연결·좌표·관절 제한 검수 전)
@@ -22,6 +25,9 @@ Windows PC용 현대 판타지 3인칭 3D 액션 RPG 프로젝트입니다.
 - Bone Morph/IK를 AnimationMixer 이후에 실행하고 mode 0 본 고정 강체를 Skeleton3D 완료 신호에 맞춰 동기화
 - PMX mode 0 본 고정 강체의 Skeleton3D 동기화, mode 2 물리→본 포즈 전달 및 비정상 질량 보호 로직 추가
 - Windows 호스트 러너용 Godot 4.8 헤드리스 임포트 및 실행 파일 내보내기 workflow
+
+## VMD 모션 추가
+`characters/source`에 권한이 확인된 `.vmd` 파일을 넣으면 `tools/vmd_to_json.py`가 본/표정 키프레임을 변환합니다. 기본 재생 파일명은 `default.vmd`이며, 다른 이름은 `PlayerController.gd`의 `vmd_motion_json` 경로를 지정해야 합니다. 현재 런타임은 본 키프레임을 재생하며, 표정 키프레임은 JSON에 보존되지만 PMX morph 런타임과의 연결은 후속 작업입니다. 카메라·조명·그림자·IK 스위치 트랙도 아직 변환 대상이 아닙니다.
 
 ## GitHub Actions 빌드
 .github/workflows/godot-windows-build.yml이 main push / PR에서 Windows x86_64 빌드를 수행하고 MMDG-Windows-x86_64 아티팩트를 업로드합니다. 이 workflow는 빌드/패키징을 수행하며 별도 테스트 스위트는 실행하지 않습니다.
