@@ -20,6 +20,10 @@ Windows PC용 현대 판타지 오픈월드 3D 액션 RPG 프로젝트입니다.
 - [업로드 모델 구조 분석](docs/MMD_MODEL_ANALYSIS.md)
 - [개발 로드맵](docs/ROADMAP.md)
 
+## Unreal Editor 빠른 연결
+- [플러그인 설치·Windows Editor 빌드 안내](docs/UNREAL_EDITOR_QUICKSTART.md)
+- PowerShell 자동화: `tools/ue5/Install-MMDGPlugin.ps1`
+
 ## 시작 조건
 1. PMX 또는 PMD 모델과 모델에 포함된 텍스처를 준비합니다.
 2. 모델의 게임 내 사용 및 수정/재배포 권한을 확인합니다.
