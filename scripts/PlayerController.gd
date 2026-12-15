@@ -95,6 +95,7 @@ func _try_attach_imported_character() -> void:
     var material_driver := _install_pmx_materials(model_instance)
     var bone_driver := _install_pmx_bone_driver(model_instance)
     var ik_driver := _install_pmx_ik_driver(model_instance)
+    _install_pmx_physics(model_instance)
     if not pmx_morph_commands.is_empty() and FileAccess.file_exists(pmx_morph_commands):
         var morph_runtime := PMXMorphRuntime.new()
         morph_runtime.name = "PMXMorphRuntime"
@@ -152,6 +153,15 @@ func _install_pmx_ik_driver(model_root: Node) -> PMXIKDriver:
         return null
     add_child(ik_driver)
     return ik_driver
+
+func _install_pmx_physics(model_root: Node) -> void:
+    if pmx_material_sidecar.is_empty() or not FileAccess.file_exists(pmx_material_sidecar):
+        return
+    var physics_driver := PMXPhysicsDriver.new()
+    physics_driver.name = "PMXPhysicsDriver"
+    model_root.add_child(physics_driver)
+    if physics_driver.build_from_sidecar(pmx_material_sidecar) == 0:
+        physics_driver.queue_free()
 
 func _find_skeleton(node: Node) -> Skeleton3D:
     if node is Skeleton3D:
