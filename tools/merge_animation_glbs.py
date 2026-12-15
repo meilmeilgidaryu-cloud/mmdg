@@ -42,6 +42,31 @@ def write_glb(path: Path, document: dict, binary: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(payload)
 
+SOURCE_TO_PMX_BONES = {
+    "root": "全ての親",
+    "pelvis": "下半身",
+    "spine_01": "上半身",
+    "spine_02": "上半身2",
+    "neck_01": "首",
+    "Head": "頭",
+    "clavicle_l": "左肩",
+    "upperarm_l": "左腕",
+    "lowerarm_l": "左ひじ",
+    "hand_l": "左手首",
+    "clavicle_r": "右肩",
+    "upperarm_r": "右腕",
+    "lowerarm_r": "右ひじ",
+    "hand_r": "右手首",
+    "thigh_l": "左足",
+    "calf_l": "左ひざ",
+    "foot_l": "左足首",
+    "ball_l": "左つま先",
+    "thigh_r": "右足",
+    "calf_r": "右ひざ",
+    "foot_r": "右足首",
+    "ball_r": "右つま先",
+}
+
 def merge(base_path: Path, clips_dir: Path, output_path: Path) -> dict:
     base, binary = read_glb(base_path)
     base_nodes = base.get("nodes", [])
@@ -121,6 +146,14 @@ def merge(base_path: Path, clips_dir: Path, output_path: Path) -> dict:
 
     if merged_count < 20:
         raise ValueError(f"Only {merged_count} external clips were merged; expected at least 20.")
+    renamed = 0
+    for node in base_nodes:
+        original_name = node.get("name")
+        if original_name in SOURCE_TO_PMX_BONES:
+            node["name"] = SOURCE_TO_PMX_BONES[original_name]
+            renamed += 1
+    if renamed != len(SOURCE_TO_PMX_BONES):
+        raise ValueError(f"Expected to rename {len(SOURCE_TO_PMX_BONES)} humanoid bones, renamed {renamed}.")
     base.setdefault("extras", {})["mmdg_animation_sources"] = {
         "license": "CC0-1.0",
         "source": "KinemIQ Free Game Animations CC0 GLB pack",
