@@ -10,6 +10,14 @@ class_name PMXBoneMorphDriver
 var _base_pose: Dictionary = {}
 var _source_to_target_bones: Dictionary = {}
 var _source_bone_names: Dictionary = {}
+var _active_command_data: Dictionary = {}
+
+func _ready() -> void:
+    process_priority = 90
+
+func _process(_delta: float) -> void:
+    if not _active_command_data.is_empty():
+        _apply_command_data(_active_command_data)
 
 ## Build a stable PMX-index -> Godot Skeleton3D bone map from the mesh sidecar.
 ## Exact PMX Japanese names are preferred; English names are fallback aliases.
@@ -104,7 +112,11 @@ func apply_commands_file(path: String) -> bool:
         push_error("PMXBoneMorphDriver: Unsupported runtime command format.")
         return false
 
-    # Reapply from the captured animation/base pose so inactive morphs do not stick.
+    _active_command_data = data
+    _apply_command_data(data)
+    return true
+
+func _apply_command_data(data: Dictionary) -> void:
     restore_base_pose()
 
     var bone_commands: Dictionary = data.get("bone_commands", {})
@@ -164,4 +176,4 @@ func apply_commands_file(path: String) -> bool:
             (base["rotation"] * converted_rotation).normalized()
         )
 
-    return true
+
