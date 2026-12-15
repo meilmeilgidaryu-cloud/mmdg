@@ -10,12 +10,14 @@ var is_running: bool = false
 var _clock := 0.0
 var _bones: Array[Dictionary] = []
 var _vmd_tracks: Array[Dictionary] = []
+var _vmd_morph_tracks: Array[Dictionary] = []
+var _morph_targets_by_name: Dictionary = {}
 var _vmd_duration := 0.0
 var _vmd_time := 0.0
 var _vmd_loop := true
 var _vmd_playing := false
 
-func configure(target: Skeleton3D, sidecar_path: String, vmd_json_path: String = "") -> void:
+func configure(target: Skeleton3D, sidecar_path: String, vmd_json_path: String = "", mesh_instances: Array[MeshInstance3D] = []) -> void:
     skeleton = target
     if skeleton == null:
         return
@@ -50,7 +52,16 @@ func configure(target: Skeleton3D, sidecar_path: String, vmd_json_path: String =
             "base_rotation": skeleton.get_bone_pose_rotation(index),
             "base_position": skeleton.get_bone_pose_position(index)
         })
-    print("FULL BODY ANIMATOR: mapped %d body bones (PMX names=%d)" % [_bones.size(), source_names.size()])
+    _morph_targets_by_name.clear()
+    for mesh_instance in mesh_instances:
+        if mesh_instance == null or mesh_instance.mesh == null:
+            continue
+        for blend_index in range(mesh_instance.mesh.get_blend_shape_count()):
+            var blend_name := mesh_instance.mesh.get_blend_shape_name(blend_index)
+            if not _morph_targets_by_name.has(blend_name):
+                _morph_targets_by_name[blend_name] = []
+            _morph_targets_by_name[blend_name].append({"mesh": mesh_instance, "index": blend_index})
+    print("FULL BODY ANIMATOR: mapped %d body bones, %d blend shapes (PMX names=%d)" % [_bones.size(), _morph_targets_by_name.size(), source_names.size()])
     if not vmd_json_path.is_empty():
         load_vmd_json(vmd_json_path)
 
@@ -183,6 +194,7 @@ func load_vmd_json(path: String) -> bool:
             "position": skeleton.get_bone_pose_position(bone_index)
         }
     _vmd_tracks.clear()
+    _vmd_morph_tracks.clear()
     for track in parsed.get("bone_tracks", []):
         var target_index := int(name_to_index.get(String(track.get("name", "")), -1))
         if target_index < 0:
@@ -191,11 +203,17 @@ func load_vmd_json(path: String) -> bool:
         if keys.is_empty():
             continue
         _vmd_tracks.append({"bone_index": target_index, "keys": keys, "base_pose": base_poses[target_index]})
+    for morph_track in parsed.get("morph_tracks", []):
+        var morph_name := String(morph_track.get("name", ""))
+        var targets: Array = _morph_targets_by_name.get(morph_name, [])
+        var morph_keys: Array = morph_track.get("keys", [])
+        if not targets.is_empty() and not morph_keys.is_empty():
+            _vmd_morph_tracks.append({"targets": targets, "keys": morph_keys})
     _vmd_duration = float(parsed.get("duration_frames", 0))
     _vmd_time = 0.0
     _vmd_playing = not _vmd_tracks.is_empty()
     _vmd_loop = bool(parsed.get("loop", true))
-    print("VMD LOADED: tracks=%d duration=%.1f frames" % [_vmd_tracks.size(), _vmd_duration])
+    print("VMD LOADED: bone_tracks=%d morph_tracks=%d duration=%.1f frames" % [_vmd_tracks.size(), _vmd_morph_tracks.size(), _vmd_duration])
     return _vmd_playing
 
 func play_vmd(loop: bool = true) -> void:
@@ -222,6 +240,25 @@ func _apply_vmd_pose() -> void:
         var q := Quaternion(float(rotation[0]), float(rotation[1]), float(rotation[2]), float(rotation[3])).normalized()
         skeleton.set_bone_pose_position(index, base_position + offset)
         skeleton.set_bone_pose_rotation(index, (base_rotation * q).normalized())
+    for morph_track in _vmd_morph_tracks:
+        var weight := _sample_morph_track(morph_track["keys"], _vmd_time)
+        for target in morph_track["targets"]:
+            var mesh_instance: MeshInstance3D = target["mesh"]
+            if is_instance_valid(mesh_instance):
+                mesh_instance.set_blend_shape_value(int(target["index"]), weight)
+
+func _sample_morph_track(keys: Array, frame: float) -> float:
+    if frame <= float(keys[0].get("frame", 0)):
+        return float(keys[0].get("weight", 0.0))
+    for i in range(keys.size() - 1):
+        var a: Dictionary = keys[i]
+        var b: Dictionary = keys[i + 1]
+        var start := float(a.get("frame", 0))
+        var finish := float(b.get("frame", 0))
+        if frame <= finish:
+            var t := clampf((frame - start) / maxf(0.0001, finish - start), 0.0, 1.0)
+            return lerpf(float(a.get("weight", 0.0)), float(b.get("weight", 0.0)), t)
+    return float(keys[keys.size() - 1].get("weight", 0.0))
 
 func _sample_track(keys: Array, frame: float) -> Dictionary:
     if frame <= float(keys[0].get("frame", 0)):
@@ -277,3 +314,6 @@ func get_mapped_bone_count() -> int:
 
 func get_vmd_track_count() -> int:
     return _vmd_tracks.size()
+
+func get_vmd_morph_track_count() -> int:
+    return _vmd_morph_tracks.size()
