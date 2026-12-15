@@ -94,14 +94,24 @@ def export_mesh(source: Path, obj_path: Path, sidecar_path: Path):
         elif kind == 2:  # BDEF4
             indices = [r.index(bone_width) for _ in range(4)]
             weights = r.vec(4)
+        elif kind == 3:  # SDEF: preserve its corrective parameters
+            indices = [r.index(bone_width), r.index(bone_width)]
+            w = r.f32()
+            weights = [w, 1.0 - w]
+            sdef = {"C": r.vec(3), "R0": r.vec(3), "R1": r.vec(3)}
+        elif kind == 4:  # QDEF
+            indices = [r.index(bone_width) for _ in range(4)]
+            weights = r.vec(4)
         else:
-            raise PMXError(
-                f"Vertex {vertex_id} uses deform type {kind}; this exporter currently "
-                "supports BDEF1/BDEF2/BDEF4 only (SDEF/QDEF need dedicated handling)"
-            )
+            raise PMXError(f"Vertex {vertex_id} uses unknown deform type {kind}")
+        if any(not -1e-6 <= float(w) <= 1.000001 for w in weights):
+            raise PMXError(f"Vertex {vertex_id} has a skin weight outside [0, 1]")
         edge_scale = r.f32()
-        skin.append({"type": kind, "bone_indices": indices,
-                     "weights": weights, "edge_scale": edge_scale})
+        vertex_skin = {"type": kind, "bone_indices": indices,
+                       "weights": weights, "edge_scale": edge_scale}
+        if kind == 3:
+            vertex_skin["sdef"] = sdef
+        skin.append(vertex_skin)
 
     index_count = r.i32()
     if index_count < 0 or index_count % 3:
@@ -408,7 +418,7 @@ def export_mesh(source: Path, obj_path: Path, sidecar_path: Path):
         "limitations": [
             "OBJ carries static geometry only; skinning data is in this JSON sidecar.",
             "Bind-pose matrices assume identity bone orientation and translation-only PMX bind transforms; validate against the source model before skeletal export.",
-            "SDEF and QDEF vertices are rejected rather than approximated.",
+            "SDEF corrective parameters are preserved; QDEF influences are preserved. GLB conversion may use an explicitly requested linear-blend approximation.",
             "PMX material shaders are not converted; material morph parameters are preserved in the sidecar.",
             "PMX rigid bodies and joints are preserved as source parameters, not converted into Chaos assets.",
             "PMX 2.1 soft-body data, if present, remains in trailing_bytes and is not decoded.",
