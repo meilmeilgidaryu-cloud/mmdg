@@ -158,7 +158,7 @@ func _try_attach_imported_character() -> void:
     _animator = PMXProceduralAnimator.new()
     _animator.name = "PMXProceduralAnimator"
     _animator.configure(skeleton, pmx_material_sidecar)
-    add_child(_animator)
+    skeleton.add_child(_animator)
 
     placeholder_visual.visible = false
     _model_ready = true
