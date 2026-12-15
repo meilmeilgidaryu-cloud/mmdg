@@ -39,7 +39,7 @@ py -3 tools/pmx_morph_runtime.py "model.morph.json" --weights "{\"2\":1.0}" --ou
 5. Godot가 GLB를 glTF 리소스로 임포트하도록 한다. 플레이어 씬은 해당 경로에 GLB가 존재하면 자동 인스턴스하고, 없으면 테스트용 캡슐을 표시한다.
 6. Skeleton3D의 본 이름/계층과 PMX 본 테이블을 대조한다.
 7. Bone Morph 명령을 Skeleton3D 로컬 포즈 어댑터에 연결한다. 좌표 변환과 애니메이션 평가 순서를 모델별로 검증한다.
-8. PMXMaterialMorphDriver의 `load_materials_from_sidecar(sidecar_path, texture_root)`를 호출해 sidecar 기반 재질을 생성한다. `texture_root`를 생략하면 sidecar가 있는 디렉터리에서 텍스처를 찾는다. 생성기는 PMX diffuse/specular/specular power/ambient와 diffuse texture를 Godot StandardMaterial3D로 근사하고, 재질 인덱스 순서로 드라이버에 등록한다. target_mesh_instances에는 PMX 재질 순서와 surface 순서가 일치하는 MeshInstance3D를 지정한다. 경로 대소문자는 보정하지만 파일명/경로가 다른 경우 자동 추측하지 않는다. PMX sphere/toon 텍스처, edge 렌더링, MMD 고유 조명은 아직 변환하지 않는다. StandardMaterial3D는 PMX 조명 모델과 1:1 대응하지 않으므로 정확한 외형에는 전용 ShaderMaterial이 필요하다.
+8. PMXMaterialMorphDriver의 `load_materials_from_sidecar(sidecar_path, texture_root)`를 호출해 sidecar 기반 재질을 생성한다. Exporter는 빈 PMX 재질 슬롯을 건너뛰는 GLB primitive 순서를 `glb_surface_index`로 기록하며, 드라이버는 이 매핑으로 PMX 재질 인덱스와 실제 Godot mesh surface 인덱스를 연결한다. `texture_root`를 생략하면 sidecar가 있는 디렉터리에서 텍스처를 찾는다. 생성기는 PMX diffuse/specular/specular power/ambient와 diffuse texture를 Godot StandardMaterial3D로 근사하고, 재질 인덱스 순서로 드라이버에 등록한다. target_mesh_instances에는 PMX 재질 순서와 surface 순서가 일치하는 MeshInstance3D를 지정한다. 경로 대소문자는 보정하지만 파일명/경로가 다른 경우 자동 추측하지 않는다. PMX sphere/toon 텍스처, edge 렌더링, MMD 고유 조명은 아직 변환하지 않는다. StandardMaterial3D는 PMX 조명 모델과 1:1 대응하지 않으므로 정확한 외형에는 전용 ShaderMaterial이 필요하다.
 9. Vertex Morph가 있는 모델은 glTF blend shape 생성 경로를 별도 구현하고, 실제 Mesh blend shape로 임포트된 경우에만 가중치를 적용한다.
 10. IK, 물리, 헤어/의상 시뮬레이션은 Godot SkeletonIK3D / PhysicalBoneSimulator3D / Joint3D 등을 이용해 별도로 재구성한다.
 
@@ -65,5 +65,6 @@ Plugins/MMDGMorphRuntime와 tools/ue5는 이전 엔진 실험 코드다. 현재 
 - [x] Bone Morph 명령의 Godot Skeleton3D 초기 어댑터 추가 (좌표/포즈 검수 전)
 - [x] Material Morph 명령의 Godot Material/ShaderMaterial 초기 어댑터 추가 (재질 인덱스 연결 및 시각 검수 전)\n- [x] PMX 재질 기본 파라미터를 sidecar에 보존하고 Godot mesh surface override 연결 경로 추가
 - [x] Sidecar 기반 Godot 재질 생성 및 diffuse 텍스처 경로 로딩 초기 구현
+- [x] 빈 PMX 재질 슬롯을 고려한 PMX material ↔ GLB surface 인덱스 매핑
 - [ ] Vertex Morph 변환 및 적용
 - [ ] 헤어/의상 물리 및 게임 애니메이션 검수
