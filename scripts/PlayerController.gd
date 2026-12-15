@@ -9,7 +9,7 @@ class_name MMDGPlayerController
 @export var mouse_sensitivity: float = 0.0022
 @export var pitch_limit_degrees: float = 72.0
 @export_file("*.json") var pmx_material_sidecar: String = "res://characters/player.skin.json"
-@export_dir var pmx_texture_directory: String = "res://characters"
+@export_dir var pmx_texture_directory: String = "res://characters/source"
 @export_file("*.json") var pmx_morph_commands: String = ""
 
 @onready var camera_pivot: Node3D = $CameraPivot
