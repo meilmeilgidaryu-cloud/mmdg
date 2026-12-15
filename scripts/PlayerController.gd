@@ -162,6 +162,8 @@ func _install_pmx_physics(model_root: Node) -> void:
     model_root.add_child(physics_driver)
     if physics_driver.build_from_sidecar(pmx_material_sidecar) == 0:
         physics_driver.queue_free()
+        return
+    physics_driver.configure_skeleton(_find_skeleton(model_root), pmx_material_sidecar)
 
 func _find_skeleton(node: Node) -> Skeleton3D:
     if node is Skeleton3D:
