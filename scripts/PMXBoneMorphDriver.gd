@@ -104,7 +104,6 @@ func apply_commands_file(path: String) -> bool:
         return false
 
     _active_command_data = data
-    _apply_command_data(data)
     return true
 
 func _apply_command_data(data: Dictionary) -> void:
