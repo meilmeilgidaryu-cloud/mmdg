@@ -132,8 +132,13 @@ def export_mesh(source: Path, obj_path: Path, sidecar_path: Path):
     face_cursor = 0
     for material_id in range(material_count):
         name, name_en = r.pair(encoding)
-        r.vec(4); r.vec(3); r.f32(); r.vec(3); r.f32()
-        r.u8(); r.u8(); r.vec(4); r.f32(); r.u8(); r.vec(4); r.vec(4)
+        diffuse = r.vec(4)
+        specular = r.vec(3)
+        specular_power = r.f32()
+        ambient = r.vec(3)
+        drawing_flags = r.u8()
+        edge_color = r.vec(4)
+        edge_size = r.f32()
         texture_index = r.index(texture_width)
         sphere_index = r.index(texture_width)
         sphere_mode = r.u8()
@@ -148,6 +153,10 @@ def export_mesh(source: Path, obj_path: Path, sidecar_path: Path):
             raise PMXError("Material surface ranges exceed face index array")
         materials.append({
             "index": material_id, "name": name, "name_en": name_en,
+            "diffuse": diffuse, "specular": specular,
+            "specular_power": specular_power, "ambient": ambient,
+            "drawing_flags": drawing_flags, "edge_color": edge_color,
+            "edge_size": edge_size,
             "texture_index": texture_index, "sphere_texture_index": sphere_index,
             "sphere_mode": sphere_mode, "toon_shared": toon_shared,
             "toon_index": toon_index, "memo": memo,
