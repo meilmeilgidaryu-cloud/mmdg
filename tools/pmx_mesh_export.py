@@ -197,6 +197,118 @@ def export_mesh(source: Path, obj_path: Path, sidecar_path: Path):
         parent = bone["parent_index"]
         if parent < -1 or parent >= bone_count or parent == bone["index"]:
             raise PMXError(f"Bone {bone['index']} has invalid parent index {parent}")
+    # Morph records retain PMX-native references and offsets.
+    morph_count = r.i32()
+    if not 0 <= morph_count <= 1_000_000:
+        raise PMXError(f"Invalid morph count: {morph_count}")
+    morphs = []
+    for morph_id in range(morph_count):
+        name, name_en = r.pair(encoding)
+        panel, morph_type = r.u8(), r.u8()
+        item_count = r.i32()
+        if not 0 <= item_count <= 20_000_000:
+            raise PMXError(f"Invalid item count on morph {morph_id}: {item_count}")
+        morph = {"index": morph_id, "name": name, "name_en": name_en,
+                 "panel": panel, "type": morph_type, "items": []}
+        for _ in range(item_count):
+            if morph_type in (0, 9):  # Group / Flip
+                morph["items"].append({
+                    "morph_index": r.index(morph_width), "weight": r.f32()
+                })
+            elif morph_type == 1:  # Vertex
+                morph["items"].append({
+                    "vertex_index": r.index(vertex_width, signed=False),
+                    "offset": r.vec(3)
+                })
+            elif morph_type == 2:  # Bone
+                morph["items"].append({
+                    "bone_index": r.index(bone_width), "translation": r.vec(3),
+                    "rotation_xyzw": r.vec(4)
+                })
+            elif 3 <= morph_type <= 7:  # UV / additional UV
+                morph["items"].append({
+                    "vertex_index": r.index(vertex_width, signed=False),
+                    "offset": r.vec(4)
+                })
+            elif morph_type == 8:  # Material
+                item = {"material_index": r.index(material_width),
+                        "operation": r.u8(), "diffuse": r.vec(4),
+                        "specular": r.vec(3), "specular_power": r.f32(),
+                        "ambient": r.vec(3), "edge_color": r.vec(4),
+                        "edge_size": r.f32(), "texture_tint": r.vec(4),
+                        "sphere_tint": r.vec(4), "toon_tint": r.vec(4)}
+                morph["items"].append(item)
+            elif morph_type == 10:  # Impulse
+                morph["items"].append({
+                    "rigid_body_index": r.index(rigid_width),
+                    "local_flag": r.u8(), "velocity": r.vec(3), "torque": r.vec(3)
+                })
+            else:
+                raise PMXError(f"Unsupported morph type {morph_type} on morph {morph_id}")
+        morphs.append(morph)
+
+    # Display frames are parsed so the reader remains correctly aligned.
+    display_frame_count = r.i32()
+    if not 0 <= display_frame_count <= 1_000_000:
+        raise PMXError(f"Invalid display frame count: {display_frame_count}")
+    display_frames = []
+    for frame_id in range(display_frame_count):
+        name, name_en = r.pair(encoding)
+        special = r.u8()
+        element_count = r.i32()
+        if not 0 <= element_count <= 10_000_000:
+            raise PMXError(f"Invalid element count on display frame {frame_id}")
+        elements = []
+        for _ in range(element_count):
+            kind = r.u8()
+            if kind == 0:
+                elements.append({"kind": "bone", "index": r.index(bone_width)})
+            elif kind == 1:
+                elements.append({"kind": "morph", "index": r.index(morph_width)})
+            else:
+                raise PMXError(f"Invalid display-frame element kind: {kind}")
+        display_frames.append({"index": frame_id, "name": name,
+                               "name_en": name_en, "special": special,
+                               "elements": elements})
+
+    rigid_count = r.i32()
+    if not 0 <= rigid_count <= 1_000_000:
+        raise PMXError(f"Invalid rigid body count: {rigid_count}")
+    rigid_bodies = []
+    for rigid_id in range(rigid_count):
+        name, name_en = r.pair(encoding)
+        body = {
+            "index": rigid_id, "name": name, "name_en": name_en,
+            "bone_index": r.index(bone_width), "collision_group": r.u8(),
+            "collision_mask": r.u16(), "shape": r.u8(),
+            "size": r.vec(3), "position": r.vec(3), "rotation": r.vec(3),
+            "mass": r.f32(), "linear_damping": r.f32(),
+            "angular_damping": r.f32(), "restitution": r.f32(),
+            "friction": r.f32(), "mode": r.u8()
+        }
+        rigid_bodies.append(body)
+
+    joint_count = r.i32()
+    if not 0 <= joint_count <= 1_000_000:
+        raise PMXError(f"Invalid joint count: {joint_count}")
+    joints = []
+    for joint_id in range(joint_count):
+        name, name_en = r.pair(encoding)
+        joint_type = r.u8()
+        joint = {
+            "index": joint_id, "name": name, "name_en": name_en,
+            "type": joint_type, "rigid_body_a": r.index(rigid_width),
+            "rigid_body_b": r.index(rigid_width), "position": r.vec(3),
+            "rotation": r.vec(3), "translation_limit_min": r.vec(3),
+            "translation_limit_max": r.vec(3), "rotation_limit_min": r.vec(3),
+            "rotation_limit_max": r.vec(3), "spring_translation": r.vec(3),
+            "spring_rotation": r.vec(3)
+        }
+        joints.append(joint)
+
+    trailing_bytes = len(r.data) - r.pos
+    if trailing_bytes < 0:
+        raise PMXError("Parser advanced beyond end of PMX data")
     obj_path.parent.mkdir(parents=True, exist_ok=True)
     with obj_path.open("w", encoding="utf-8", newline="\n") as out:
         out.write("# Generated from PMX; source coordinates are preserved.\n")
@@ -229,13 +341,20 @@ def export_mesh(source: Path, obj_path: Path, sidecar_path: Path):
         "additional_uv": extras,
         "skinning": skin,
         "bones": bones,
+        "morphs": morphs,
+        "display_frames": display_frames,
+        "rigid_bodies": rigid_bodies,
+        "joints": joints,
+        "trailing_bytes": trailing_bytes,
         "materials": materials,
         "textures": textures,
         "limitations": [
             "OBJ carries static geometry only; skinning data is in this JSON sidecar.",
             "Inverse bind matrices are not generated; bone names, hierarchy, PMX positions, flags and IK links are preserved.",
             "SDEF and QDEF vertices are rejected rather than approximated.",
-            "PMX material shaders and physics are not converted.",
+            "PMX material shaders are not converted; material morph parameters are preserved in the sidecar.",
+            "PMX rigid bodies and joints are preserved as source parameters, not converted into Chaos assets.",
+            "PMX 2.1 soft-body data, if present, remains in trailing_bytes and is not decoded.",
             "Coordinate axes and scale are deliberately left unchanged."
         ]
     }
@@ -243,7 +362,10 @@ def export_mesh(source: Path, obj_path: Path, sidecar_path: Path):
     sidecar_path.write_text(json.dumps(sidecar, ensure_ascii=False, indent=2) + "\n",
                             encoding="utf-8")
     return {"vertices": vertex_count, "triangles": index_count // 3,
-            "materials": material_count, "obj": str(obj_path),
+            "materials": material_count, "bones": bone_count,
+            "morphs": morph_count, "rigid_bodies": rigid_count,
+            "joints": joint_count, "trailing_bytes": trailing_bytes,
+            "obj": str(obj_path),
             "sidecar": str(sidecar_path)}
 
 
