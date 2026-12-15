@@ -1,0 +1,91 @@
+name: Cammy Windows Character Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cammy-windows:
+    name: Convert Cammy PMX and export Windows game
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Extract Cammy source archive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = 'docs/Cammy - Default.zip'
+          if (-not (Test-Path -LiteralPath $archive)) { throw "Missing source archive: $archive" }
+          $source = 'characters/source'
+          New-Item -ItemType Directory -Path $source -Force | Out-Null
+          Expand-Archive -LiteralPath $archive -DestinationPath $source -Force
+          $models = @(Get-ChildItem -Path $source -Filter '*.pmx' -Recurse -File)
+          if ($models.Count -eq 0) { throw 'The Cammy archive contains no PMX model.' }
+          $preferred = @($models | Where-Object { $_.Name -match 'Cammy' } | Sort-Object Length -Descending)
+          if ($preferred.Count -gt 0) { $model = $preferred[0] }
+          else { $model = $models | Sort-Object Length -Descending | Select-Object -First 1 }
+          "CAMMY_PMX=$($model.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Selected PMX: $($model.FullName)"
+          Write-Host "Archive PMX files: $($models.Count)"
+
+      - name: Convert PMX to skeletal GLB and metadata
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Path characters -Force | Out-Null
+          python tools/pmx_mesh_export.py "$env:CAMMY_PMX" --obj "$env:RUNNER_TEMP/cammy.obj" --sidecar characters/player.skin.json
+          if ($LASTEXITCODE -ne 0) { throw "PMX extraction failed: $LASTEXITCODE" }
+          python tools/sidecar_to_glb.py characters/player.skin.json --output characters/player.glb --approximate-deform
+          if ($LASTEXITCODE -ne 0) { throw "GLB conversion failed: $LASTEXITCODE" }
+          Get-Item characters/player.glb,characters/player.skin.json | Format-Table Name,Length
+
+      - name: Download Godot 4.8 and export templates
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $engineZip = Join-Path $env:RUNNER_TEMP 'godot-win64.zip'
+          $templatesZip = Join-Path $env:RUNNER_TEMP 'godot-templates.tpz'
+          Invoke-WebRequest -Uri 'https://downloads.godotengine.org/?flavor=stable&platform=windows.64&slug=win64.exe.zip&version=4.8' -OutFile $engineZip
+          Invoke-WebRequest -Uri 'https://downloads.godotengine.org/?flavor=stable&platform=templates&slug=export_templates.tpz&version=4.8' -OutFile $templatesZip
+          $engineDir = Join-Path $env:RUNNER_TEMP 'godot-engine'
+          $templateExtract = Join-Path $env:RUNNER_TEMP 'godot-template-extract'
+          Expand-Archive -LiteralPath $engineZip -DestinationPath $engineDir -Force
+          Expand-Archive -LiteralPath $templatesZip -DestinationPath $templateExtract -Force
+          $godot = Get-ChildItem -Path $engineDir -Filter '*console.exe' -Recurse -File | Select-Object -First 1
+          if (-not $godot) { throw 'Godot console executable was not found.' }
+          $templateRoot = Join-Path $env:APPDATA 'Godot\export_templates\4.8.stable'
+          New-Item -ItemType Directory -Path $templateRoot -Force | Out-Null
+          Copy-Item -Path (Join-Path $templateExtract 'templates\*') -Destination $templateRoot -Recurse -Force
+          "GODOT_EXE=$($godot.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Import and export Windows game
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & $env:GODOT_EXE --headless --editor --path . --import --quit
+          if ($LASTEXITCODE -ne 0) { throw "Godot import failed: $LASTEXITCODE" }
+          New-Item -ItemType Directory -Path build -Force | Out-Null
+          & $env:GODOT_EXE --headless --path . --export-release 'Windows Desktop' 'build/MMDG-Cammy.exe'
+          if ($LASTEXITCODE -ne 0) { throw "Windows export failed: $LASTEXITCODE" }
+          if (-not (Test-Path 'build/MMDG-Cammy.exe')) { throw 'Windows executable was not produced.' }
+
+      - name: Upload playable build and converted character
+        uses: actions/upload-artifact@v4
+        with:
+          name: MMDG-Cammy-Windows-x86_64
+          path: |
+            build/MMDG-Cammy.exe
+            characters/player.glb
+            characters/player.skin.json
+          if-no-files-found: error
+          retention-days: 14
