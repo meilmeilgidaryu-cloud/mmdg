@@ -60,6 +60,22 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "GLB conversion failed: $LASTEXITCODE" }
           Get-Item characters/player.glb,characters/player.skin.json | Format-Table Name,Length
 
+      - name: Convert bundled MMD VMD motion files (optional)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $motionDir = 'characters/motion'
+          New-Item -ItemType Directory -Path $motionDir -Force | Out-Null
+          $motions = @(Get-ChildItem -Path 'characters/source' -Filter '*.vmd' -Recurse -File)
+          if ($motions.Count -eq 0) {
+            Write-Host 'No VMD file in the supplied archive; full-body procedural animation will be used.'
+          }
+          foreach ($motion in $motions) {
+            $target = Join-Path $motionDir ($motion.BaseName + '.json')
+            python tools/vmd_to_json.py $motion.FullName --output $target
+            if ($LASTEXITCODE -ne 0) { throw "VMD conversion failed: $($motion.FullName)" }
+          }
+
       - name: Download Godot 4.8 and export templates (retry on interrupted transfers)
         shell: pwsh
         run: |
