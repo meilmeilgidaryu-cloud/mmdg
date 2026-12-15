@@ -1,0 +1,113 @@
+extends Node3D
+class_name PMXPhysicsDriver
+
+## First-pass PMX rigid-body importer. Source coordinates are used unchanged;
+## validate axes, scale, bone attachment, and joint frames per model.
+@export var maximum_accepted_mass: float = 100000.0
+@export var default_collision_layer: int = 1
+
+var _bodies: Array[PhysicsBody3D] = []
+var _body_nodes_by_source_index: Dictionary = {}
+
+func build_from_sidecar(sidecar_path: String) -> int:
+    for body_node in _bodies:
+        if is_instance_valid(body_node):
+            body_node.queue_free()
+    _bodies.clear()
+    _body_nodes_by_source_index.clear()
+    var file := FileAccess.open(sidecar_path, FileAccess.READ)
+    if file == null:
+        push_error("PMXPhysicsDriver: Cannot open sidecar: " + sidecar_path)
+        return 0
+    var parsed: Variant = JSON.parse_string(file.get_as_text())
+    if typeof(parsed) != TYPE_DICTIONARY:
+        push_error("PMXPhysicsDriver: Sidecar root must be a JSON object.")
+        return 0
+    var data: Dictionary = parsed
+    if data.get("format", "") != "mmdg-pmx-mesh-sidecar-v1":
+        push_error("PMXPhysicsDriver: Unsupported PMX sidecar format.")
+        return 0
+
+    var rigid_bodies: Array = data.get("rigid_bodies", [])
+    for source_body in rigid_bodies:
+        var body := _create_body(source_body)
+        if body == null:
+            continue
+        add_child(body)
+        _bodies.append(body)
+        _body_nodes_by_source_index[int(source_body.get("index", -1))] = body
+    if not data.get("joints", []).is_empty():
+        push_warning("PMXPhysicsDriver: %d PMX joints are retained in sidecar but not instantiated yet." % data["joints"].size())
+    return _bodies.size()
+
+func _create_body(source: Dictionary) -> PhysicsBody3D:
+    var shape_type := int(source.get("shape", -1))
+    var dimensions: Array = source.get("size", [])
+    if dimensions.size() != 3:
+        push_warning("PMXPhysicsDriver: Rigid body has invalid dimensions.")
+        return null
+    var shape: Shape3D
+    match shape_type:
+        0:
+            var sphere := SphereShape3D.new()
+            sphere.radius = maxf(0.001, absf(float(dimensions[0])))
+            shape = sphere
+        1:
+            var box := BoxShape3D.new()
+            box.size = Vector3(
+                maxf(0.002, absf(float(dimensions[0])) * 2.0),
+                maxf(0.002, absf(float(dimensions[1])) * 2.0),
+                maxf(0.002, absf(float(dimensions[2])) * 2.0)
+            )
+            shape = box
+        2:
+            var capsule := CapsuleShape3D.new()
+            capsule.radius = maxf(0.001, absf(float(dimensions[0])))
+            capsule.height = maxf(capsule.radius * 2.0, absf(float(dimensions[1])) + capsule.radius * 2.0)
+            shape = capsule
+        _:
+            push_warning("PMXPhysicsDriver: Unsupported rigid body shape %d." % shape_type)
+            return null
+
+    var mode := int(source.get("mode", 0))
+    var body: PhysicsBody3D
+    if mode == 0:
+        body = AnimatableBody3D.new()
+    else:
+        var rigid := RigidBody3D.new()
+        var mass := float(source.get("mass", 0.0))
+        if not is_finite(mass) or mass <= 0.0 or mass > maximum_accepted_mass:
+            push_warning("PMXPhysicsDriver: Invalid/anomalous mass on rigid body %d; using kinematic body." % int(source.get("index", -1)))
+            body = AnimatableBody3D.new()
+        else:
+            rigid.mass = mass
+            rigid.linear_damp = maxf(0.0, float(source.get("linear_damping", 0.0)))
+            rigid.angular_damp = maxf(0.0, float(source.get("angular_damping", 0.0)))
+            body = rigid
+
+    var body_name := String(source.get("name", "PMX_RigidBody_%d" % int(source.get("index", -1))))
+    body.name = body_name.validate_node_name()
+    body.position = _vector3(source.get("position", [0.0, 0.0, 0.0]))
+    body.rotation = _vector3(source.get("rotation", [0.0, 0.0, 0.0]))
+    var group := clampi(int(source.get("collision_group", 0)), 0, 15)
+    body.collision_layer = 1 << group
+    body.collision_mask = int(source.get("collision_mask", 0xFFFF)) & 0xFFFF
+    if body.collision_layer == 0:
+        body.collision_layer = default_collision_layer
+
+    var collision := CollisionShape3D.new()
+    collision.name = "CollisionShape3D"
+    collision.shape = shape
+    body.add_child(collision)
+
+    if body is RigidBody3D:
+        var physics_material := PhysicsMaterial.new()
+        physics_material.friction = maxf(0.0, float(source.get("friction", 0.5)))
+        physics_material.bounce = clampf(float(source.get("restitution", 0.0)), 0.0, 1.0)
+        (body as RigidBody3D).physics_material_override = physics_material
+    return body
+
+func _vector3(values: Array) -> Vector3:
+    if values.size() != 3:
+        return Vector3.ZERO
+    return Vector3(float(values[0]), float(values[1]), float(values[2]))
