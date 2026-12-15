@@ -79,6 +79,14 @@ func configure(target_model: Node3D, target_skeleton: Skeleton3D) -> bool:
 
     # Godot's RetargetModifier3D registers direct Skeleton3D children only.
     # Keep the PMX model root as a sibling and move its skeleton into that slot.
+    var target_meshes: Array[MeshInstance3D] = []
+    _collect_meshes(target_model, target_meshes)
+    if target_meshes.is_empty():
+        push_error("Cammy model has no mesh instances to skin.")
+        _source_root.queue_free()
+        _source_root = null
+        return false
+
     _source_root.global_transform = target_model.global_transform
     target_model.reparent(_source_skeleton, true)
     _target_skeleton = target_skeleton
@@ -92,10 +100,12 @@ func configure(target_model: Node3D, target_skeleton: Skeleton3D) -> bool:
     _retarget_modifier.set_scale_enabled(false)
     _source_skeleton.add_child(_retarget_modifier)
     target_skeleton.reparent(_retarget_modifier, true)
-    var target_meshes: Array[MeshInstance3D] = []
-    _collect_meshes(target_model, target_meshes)
     for mesh in target_meshes:
         mesh.skeleton = mesh.get_path_to(target_skeleton)
+        if mesh.get_node_or_null(mesh.skeleton) != target_skeleton:
+            push_error("Mesh skeleton path did not resolve to Cammy's retargeted skeleton: " + str(mesh.get_path()))
+            return false
+    print("MOTION_SKIN_BIND_PASS: meshes=%d target_skeleton=%s" % [target_meshes.size(), str(target_skeleton.get_path())])
 
     _set_looping(["Idle_relaxed", "Walk_forwards", "Run_jog_forwards", "Run_sprint", "Jump_in_the_air"])
     _animation_player.play("Idle_relaxed", 0.18)
