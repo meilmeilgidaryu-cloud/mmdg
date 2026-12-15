@@ -29,6 +29,15 @@ var _base_values: Array[Dictionary] = []
 func _ready() -> void:
     _prepare_materials()
 
+## Populate the PMX-indexed material list directly from an exporter sidecar.
+## Call before adding this node to the scene tree, or call again to rebuild.
+func load_materials_from_sidecar(sidecar_path: String, texture_root: String = "") -> bool:
+    var generated := PMXMaterialFactory.create_from_sidecar(sidecar_path, texture_root)
+    if generated.is_empty():
+        return false
+    pmx_materials = generated
+    _prepare_materials()
+    return true
 func _prepare_materials() -> void:
     _runtime_materials.clear()
     _base_values.clear()
@@ -49,6 +58,11 @@ func _bind_runtime_materials_to_meshes() -> void:
             continue
         var surface_count := mesh_instance.mesh.get_surface_count()
         var bind_count := mini(surface_count, _runtime_materials.size())
+        if surface_count != _runtime_materials.size():
+            push_warning(
+                "PMXMaterialMorphDriver: Mesh surface count (%d) differs from PMX material count (%d); binding the overlapping range only."
+                % [surface_count, _runtime_materials.size()]
+            )
         for surface_index in range(bind_count):
             var runtime_material := _runtime_materials[surface_index]
             if runtime_material != null:
