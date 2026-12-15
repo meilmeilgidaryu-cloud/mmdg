@@ -38,6 +38,7 @@ func load_materials_from_sidecar(sidecar_path: String, texture_root: String = ""
     pmx_materials = generated
     _prepare_materials()
     return true
+
 func _prepare_materials() -> void:
     _runtime_materials.clear()
     _base_values.clear()
