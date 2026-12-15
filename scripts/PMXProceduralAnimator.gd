@@ -1,4 +1,4 @@
-extends Node
+extends SkeletonModifier3D
 class_name PMXProceduralAnimator
 
 ## Runtime fallback locomotion for PMX models that do not include VMD motion.
@@ -12,6 +12,7 @@ var _bones: Array[Dictionary] = []
 
 func configure(target: Skeleton3D, sidecar_path: String) -> void:
     skeleton = target
+    active = true
     if skeleton == null:
         return
     var source_names: Dictionary = {}
@@ -52,7 +53,7 @@ func configure(target: Skeleton3D, sidecar_path: String) -> void:
             })
     print("PROCEDURAL LOCOMOTION: mapped %d limb bones (sidecar names=%d)" % [_bones.size(), source_names.size()])
 
-func _process(delta: float) -> void:
+func _process_modification_with_delta(delta: float) -> void:
     if skeleton == null or not is_instance_valid(skeleton):
         return
     _clock += delta
