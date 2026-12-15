@@ -130,7 +130,7 @@ def evaluate_manifest(manifest, input_weights):
 
         morph_type = int(morph.get("type", -1))
         if morph_type == 1:
-            for item in morph.get("items", []):
+            for item in morph.get("vertex_offsets", morph.get("items", [])):
                 vertex = str(int(item["vertex_index"]))
                 offset = item.get("offset", [0.0, 0.0, 0.0])
                 if len(offset) != 3 or not all(math.isfinite(float(v)) for v in offset):
@@ -141,7 +141,7 @@ def evaluate_manifest(manifest, input_weights):
 
         if 3 <= morph_type <= 7:
             channel = uv_morph_commands.setdefault(str(morph_type - 3), {})
-            for item in morph.get("items", []):
+            for item in morph.get("uv_offsets", morph.get("items", [])):
                 vertex = str(int(item["vertex_index"]))
                 offset = item.get("offset", [0.0, 0.0, 0.0, 0.0])
                 if len(offset) != 4 or not all(math.isfinite(float(v)) for v in offset):
@@ -151,7 +151,7 @@ def evaluate_manifest(manifest, input_weights):
                     target[axis] += float(offset[axis]) * weight
 
         if morph_type == 10:
-            for item in morph.get("items", []):
+            for item in morph.get("impulses", morph.get("items", [])):
                 velocity = item.get("velocity", [0.0, 0.0, 0.0])
                 torque = item.get("torque", [0.0, 0.0, 0.0])
                 if len(velocity) != 3 or len(torque) != 3:
