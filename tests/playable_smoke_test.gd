@@ -63,8 +63,8 @@ func _run() -> void:
                 break
         if not pose_changed:
             _fail("Procedural walk cycle did not change any mapped skeleton pose.")
-    if travel < 0.15:
-        _fail("WASD movement did not move the player; measured travel %.3f m." % travel)
+    if travel < 0.15 or travel > 6.0:
+        _fail("WASD movement speed is outside the expected range; measured travel %.3f m in 48 physics frames." % travel)
 
     if failures.is_empty():
         print("PLAYABLE_SMOKE_TEST_PASS: model, skeleton, camera and WASD movement verified; travel=%.3fm" % travel)
