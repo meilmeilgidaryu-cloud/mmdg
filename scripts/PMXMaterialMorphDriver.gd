@@ -65,6 +65,8 @@ func _prepare_materials() -> void:
             _base_values.append({})
             continue
         var runtime_material := source_material.duplicate(true) as Material
+        if source_material.has_meta("pmx_specular_power"):
+            runtime_material.set_meta("pmx_specular_power", source_material.get_meta("pmx_specular_power"))
         _runtime_materials.append(runtime_material)
         _base_values.append(_capture_material_values(runtime_material))
 
