@@ -85,6 +85,22 @@ jobs:
           '@ | python -
           if ($LASTEXITCODE -ne 0) { throw "PMX texture dependency validation failed: $LASTEXITCODE" }
 
+      - name: Download CC0 humanoid animation library
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $url = 'https://huggingface.co/datasets/Kinemiq/free-game-animations/resolve/main/KinemIQ_Free_Animations_CC0_GLB.zip'
+          $archive = Join-Path $env:RUNNER_TEMP 'KinemIQ_Free_Animations_CC0_GLB.zip'
+          Invoke-WebRequest -Uri $url -OutFile $archive -MaximumRedirection 10
+          $expected = '64ca5ab4a92c9da079c5e88ca509391b0a58a24ccf2a1307b16e2f0fc6b23ffc'
+          $actual = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw "Animation archive SHA256 mismatch: $actual" }
+          $destination = 'characters/animation_source'
+          New-Item -ItemType Directory -Path $destination -Force | Out-Null
+          Expand-Archive -LiteralPath $archive -DestinationPath $destination -Force
+          python tools/inspect_animation_glb.py $destination
+          if ($LASTEXITCODE -ne 0) { throw "CC0 animation asset inspection failed: $LASTEXITCODE" }
+
       - name: Convert bundled MMD VMD motion files (optional)
         shell: pwsh
         run: |
@@ -197,6 +213,7 @@ jobs:
             characters/player.glb
             characters/player.skin.json
             characters/source/**
+            characters/animation_source/**
             characters/motion/*.json
           if-no-files-found: error
           retention-days: 14
