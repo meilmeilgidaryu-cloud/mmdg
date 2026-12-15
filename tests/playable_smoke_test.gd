@@ -73,6 +73,7 @@ func _run() -> void:
         if is_instance_valid(_scene_under_test):
             _scene_under_test.queue_free()
             await process_frame
+            await physics_frame
         quit(0)
     else:
         await _finish()
@@ -104,4 +105,5 @@ func _finish() -> void:
     if is_instance_valid(_scene_under_test):
         _scene_under_test.queue_free()
         await process_frame
+        await physics_frame
     quit(1)
