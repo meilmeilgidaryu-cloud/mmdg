@@ -23,6 +23,7 @@ class_name MMDGPlayerController
 var _gravity: float = float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 var _character_model: Node3D
 var _animator: PMXProceduralAnimator
+var _motion_retargeter: PMXMotionRetargeter
 var _camera_yaw: float = 0.0
 var _camera_pitch: float = deg_to_rad(-10.0)
 var _camera_distance: float = 4.2
@@ -72,9 +73,11 @@ func _unhandled_input(event: InputEvent) -> void:
             spring_arm.spring_length = _camera_distance
 
 func _physics_process(delta: float) -> void:
-    if not is_on_floor():
+    var was_on_floor := is_on_floor()
+    var just_jumped := was_on_floor and Input.is_action_just_pressed("jump")
+    if not was_on_floor:
         velocity.y -= _gravity * delta
-    elif Input.is_action_just_pressed("jump"):
+    elif just_jumped:
         velocity.y = jump_velocity
 
     var input_axis := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -97,8 +100,12 @@ func _physics_process(delta: float) -> void:
 
     move_and_slide()
 
-    if _animator != null:
-        _animator.motion_speed = Vector2(velocity.x, velocity.z).length()
+    var landed := not was_on_floor and is_on_floor()
+    var horizontal_speed := Vector2(velocity.x, velocity.z).length()
+    if _motion_retargeter != null and _motion_retargeter.is_ready():
+        _motion_retargeter.update_motion(horizontal_speed, running, not is_on_floor(), just_jumped, landed)
+    elif _animator != null:
+        _animator.motion_speed = horizontal_speed
         _animator.is_airborne = not is_on_floor()
         _animator.is_running = running
 
@@ -156,10 +163,16 @@ func _try_attach_imported_character() -> void:
     _install_pmx_bone_driver(model_instance, skeleton)
     _install_pmx_ik_driver(model_instance, skeleton)
     _install_pmx_physics(model_instance, skeleton)
-    _animator = PMXProceduralAnimator.new()
-    _animator.name = "PMXProceduralAnimator"
-    _animator.configure(skeleton, pmx_material_sidecar, vmd_motion_json, mesh_nodes)
-    add_child(_animator)
+    _motion_retargeter = PMXMotionRetargeter.new()
+    _motion_retargeter.name = "PMXMotionRetargeter"
+    add_child(_motion_retargeter)
+    if not _motion_retargeter.configure(model_instance, skeleton):
+        _motion_retargeter.queue_free()
+        _motion_retargeter = null
+        _animator = PMXProceduralAnimator.new()
+        _animator.name = "PMXProceduralAnimatorFallback"
+        _animator.configure(skeleton, pmx_material_sidecar, vmd_motion_json, mesh_nodes)
+        add_child(_animator)
 
     placeholder_visual.visible = false
     _model_ready = true
