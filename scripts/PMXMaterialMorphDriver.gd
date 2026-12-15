@@ -28,7 +28,8 @@ var _base_values: Array[Dictionary] = []
 var _surface_to_material_indices: Array[int] = []
 
 func _ready() -> void:
-    _prepare_materials()
+    if not pmx_materials.is_empty() and _runtime_materials.is_empty():
+        _prepare_materials()
 
 ## Populate the PMX-indexed material list directly from an exporter sidecar.
 ## Call before adding this node to the scene tree, or call again to rebuild.
