@@ -33,7 +33,7 @@ func _run() -> void:
             _fail("Converted character has no MeshInstance3D.")
         if _find_skeleton(model) == null:
             _fail("Converted character has no Skeleton3D.")
-        var animator := player.get_node_or_null("PMXProceduralAnimator") as PMXProceduralAnimator
+        var animator := _find_animator(player) as PMXProceduralAnimator
         if animator == null:
             _fail("Procedural locomotion controller was not created.")
         elif animator.get_mapped_bone_count() < 4:
@@ -58,13 +58,14 @@ func _run() -> void:
     await process_frame
     var travel := Vector2(player.global_position.x, player.global_position.z).length()
     if test_skeleton != null:
-        var pose_changed := false
+        var maximum_pose_delta := 0.0
         for bone_index in range(mini(test_skeleton.get_bone_count(), skeleton_before.size())):
-            if not test_skeleton.get_bone_pose_rotation(bone_index).is_equal_approx(skeleton_before[bone_index]):
-                pose_changed = true
-                break
-        if not pose_changed:
-            _fail("Procedural walk cycle did not change any mapped skeleton pose.")
+            var current_rotation := test_skeleton.get_bone_pose_rotation(bone_index)
+            maximum_pose_delta = maxf(maximum_pose_delta, skeleton_before[bone_index].angle_to(current_rotation))
+        if maximum_pose_delta < 0.08:
+            _fail("Visible locomotion pose was not applied; maximum bone rotation delta %.4f rad." % maximum_pose_delta)
+        else:
+            print("PROCEDURAL_MOTION_PASS: maximum bone rotation delta=%.3f rad" % maximum_pose_delta)
     if travel < 0.15 or travel > 6.0:
         _fail("WASD movement speed is outside the expected range; measured travel %.3f m in 48 physics frames." % travel)
 
@@ -77,6 +78,15 @@ func _run() -> void:
         quit(0)
     else:
         await _finish()
+
+func _find_animator(node: Node) -> PMXProceduralAnimator:
+    if node is PMXProceduralAnimator:
+        return node as PMXProceduralAnimator
+    for child in node.get_children():
+        var found := _find_animator(child)
+        if found != null:
+            return found
+    return null
 
 func _find_mesh(node: Node) -> MeshInstance3D:
     if node is MeshInstance3D:
