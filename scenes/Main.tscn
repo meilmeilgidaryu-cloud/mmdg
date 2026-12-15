@@ -75,25 +75,25 @@ position = Vector3(0, 0, 0)
 
 [node name="ArenaNorth" type="MeshInstance3D" parent="."]
 position = Vector3(0, 0.8, -12)
-mesh = SubResource("BoxMesh")
+mesh = SubResource("FloorMesh")
 scale = Vector3(0.12, 1.6, 0.08)
 material_override = SubResource("AccentMaterial")
 
 [node name="ArenaWest" type="MeshInstance3D" parent="."]
 position = Vector3(-12, 0.8, 0)
-mesh = SubResource("BoxMesh")
+mesh = SubResource("FloorMesh")
 scale = Vector3(0.08, 1.6, 0.12)
 material_override = SubResource("AccentMaterial")
 
 [node name="ArenaEast" type="MeshInstance3D" parent="."]
 position = Vector3(12, 0.8, 0)
-mesh = SubResource("BoxMesh")
+mesh = SubResource("FloorMesh")
 scale = Vector3(0.08, 1.6, 0.12)
 material_override = SubResource("AccentMaterial")
 
 [node name="ArenaSouth" type="MeshInstance3D" parent="."]
 position = Vector3(0, 0.8, 12)
-mesh = SubResource("BoxMesh")
+mesh = SubResource("FloorMesh")
 scale = Vector3(0.12, 1.6, 0.08)
 material_override = SubResource("AccentMaterial")
 
