@@ -74,6 +74,56 @@ func _run() -> void:
     if travel < 0.15 or travel > 6.0:
         _fail("WASD movement speed is outside the expected range; measured travel %.3f m in 48 physics frames." % travel)
 
+    if test_skeleton != null:
+        var left_arm := test_skeleton.find_bone("左腕")
+        var right_arm := test_skeleton.find_bone("右腕")
+        if left_arm < 0 or right_arm < 0:
+            _fail("Retargeted Cammy skeleton is missing mapped upper-arm bones.")
+        else:
+            var arm_delta := maxf(
+                skeleton_before[left_arm].angle_to(test_skeleton.get_bone_pose_rotation(left_arm)),
+                skeleton_before[right_arm].angle_to(test_skeleton.get_bone_pose_rotation(right_arm))
+            )
+            if arm_delta < 0.06:
+                _fail("Walk clip did not animate either arm; possible rigid T-pose. arm_delta=%.4f rad" % arm_delta)
+            else:
+                print("LOCOMOTION_ARM_SWING_PASS: maximum arm delta=%.3f rad" % arm_delta)
+
+    # Exercise the actual gameplay inputs and verify that run and all three
+    # jump phases are selected, rather than merely checking that clips exist.
+    Input.action_press("move_forward")
+    Input.action_press("sprint")
+    for _frame in range(36):
+        await physics_frame
+    Input.action_release("sprint")
+    Input.action_release("move_forward")
+    if retargeter != null and retargeter.get_current_animation() != "Run_sprint":
+        _fail("Shift+W did not select Run_sprint; active=" + retargeter.get_current_animation())
+    else:
+        print("RUN_MOTION_PASS: active=" + retargeter.get_current_animation())
+
+    Input.action_press("jump")
+    await physics_frame
+    Input.action_release("jump")
+    var saw_takeoff := retargeter != null and retargeter.get_current_animation() == "Jump_take_off"
+    var saw_air := false
+    var saw_landing := false
+    for _frame in range(120):
+        await physics_frame
+        if retargeter != null:
+            var active_clip := retargeter.get_current_animation()
+            saw_takeoff = saw_takeoff or active_clip == "Jump_take_off"
+            saw_air = saw_air or active_clip == "Jump_in_the_air"
+            saw_landing = saw_landing or active_clip == "Jump_landing"
+    if not saw_takeoff:
+        _fail("Jump input did not select Jump_take_off.")
+    if not saw_air:
+        _fail("Jump did not transition to Jump_in_the_air.")
+    if not saw_landing:
+        _fail("Jump did not transition to Jump_landing.")
+    if saw_takeoff and saw_air and saw_landing:
+        print("JUMP_MOTION_PASS: takeoff, airborne and landing clips observed")
+
     if failures.is_empty():
         print("PLAYABLE_SMOKE_TEST_PASS: model, skeleton, camera and WASD movement verified; travel=%.3fm" % travel)
         if is_instance_valid(_scene_under_test):
