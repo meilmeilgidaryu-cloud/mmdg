@@ -152,6 +152,8 @@ def evaluate_manifest(manifest, input_weights):
 
     return {
         "format": "mmdg-pmx-runtime-commands-v1",
+        "bones": manifest.get("bones", []),
+        "material_count": int(manifest.get("material_count", 0)),
         "expanded_morph_weights": {str(k): v for k, v in sorted(expanded.items()) if v > 0.0},
         "bone_commands": {str(k): v for k, v in sorted(bone_commands.items())},
         "material_commands": {str(k): v for k, v in sorted(material_commands.items())},
