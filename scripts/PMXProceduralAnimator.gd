@@ -211,13 +211,13 @@ func load_vmd_json(path: String) -> bool:
             _vmd_morph_tracks.append({"targets": targets, "keys": morph_keys})
     _vmd_duration = float(parsed.get("duration_frames", 0))
     _vmd_time = 0.0
-    _vmd_playing = not _vmd_tracks.is_empty()
+    _vmd_playing = not _vmd_tracks.is_empty() or not _vmd_morph_tracks.is_empty()
     _vmd_loop = bool(parsed.get("loop", true))
     print("VMD LOADED: bone_tracks=%d morph_tracks=%d duration=%.1f frames" % [_vmd_tracks.size(), _vmd_morph_tracks.size(), _vmd_duration])
     return _vmd_playing
 
 func play_vmd(loop: bool = true) -> void:
-    if _vmd_tracks.is_empty():
+    if _vmd_tracks.is_empty() and _vmd_morph_tracks.is_empty():
         return
     _vmd_loop = loop
     _vmd_time = 0.0
@@ -227,6 +227,17 @@ func stop_vmd() -> void:
     _vmd_playing = false
 
 func _apply_vmd_pose() -> void:
+    for entry in _bones:
+        var bone_index: int = entry["index"]
+        var base_position: Vector3 = entry["base_position"]
+        var base_rotation: Quaternion = entry["base_rotation"]
+        skeleton.set_bone_pose_position(bone_index, base_position)
+        skeleton.set_bone_pose_rotation(bone_index, base_rotation)
+    for targets in _morph_targets_by_name.values():
+        for target in targets:
+            var mesh_instance: MeshInstance3D = target["mesh"]
+            if is_instance_valid(mesh_instance):
+                mesh_instance.set_blend_shape_value(int(target["index"]), 0.0)
     for track in _vmd_tracks:
         var keys: Array = track["keys"]
         var sample := _sample_track(keys, _vmd_time)
