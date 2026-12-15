@@ -110,7 +110,7 @@ func _install_pmx_materials(model_root: Node) -> PMXMaterialMorphDriver:
     _collect_mesh_instances(model_root, meshes)
     if meshes.is_empty():
         push_warning("Player: Imported character contains no MeshInstance3D nodes.")
-        return
+        return null
     var material_driver := PMXMaterialMorphDriver.new()
     material_driver.name = "PMXMaterialMorphDriver"
     material_driver.target_mesh_instances = meshes
@@ -127,7 +127,7 @@ func _install_pmx_bone_driver(model_root: Node) -> PMXBoneMorphDriver:
     var skeleton := _find_skeleton(model_root)
     if skeleton == null:
         push_warning("Player: Imported character contains no Skeleton3D node.")
-        return
+        return null
     var bone_driver := PMXBoneMorphDriver.new()
     bone_driver.name = "PMXBoneMorphDriver"
     if not bone_driver.configure_from_sidecar(pmx_material_sidecar, skeleton):
@@ -145,6 +145,7 @@ func _find_skeleton(node: Node) -> Skeleton3D:
         if found != null:
             return found
     return null
+
 func _collect_mesh_instances(node: Node, output: Array[MeshInstance3D]) -> void:
     if node is MeshInstance3D:
         output.append(node as MeshInstance3D)
