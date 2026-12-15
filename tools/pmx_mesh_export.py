@@ -149,6 +149,54 @@ def export_mesh(source: Path, obj_path: Path, sidecar_path: Path):
             f"Material surface ranges cover {face_cursor} indices, expected {len(indices)}"
         )
 
+    # Preserve PMX skeleton hierarchy and source-space bone positions.
+    bone_count = r.i32()
+    if not 0 <= bone_count <= 1_000_000:
+        raise PMXError(f"Invalid bone count: {bone_count}")
+    bones = []
+    for bone_id in range(bone_count):
+        name, name_en = r.pair(encoding)
+        position = r.vec(3)
+        parent_index = r.index(bone_width)
+        transform_level = r.i32()
+        flags = r.u16()
+        bone = {"index": bone_id, "name": name, "name_en": name_en,
+                "position": position, "parent_index": parent_index,
+                "transform_level": transform_level, "flags": flags}
+        if flags & 0x0001:
+            bone["tail_bone_index"] = r.index(bone_width)
+        else:
+            bone["tail_offset"] = r.vec(3)
+        if flags & 0x0300:
+            bone["inherit_parent_index"] = r.index(bone_width)
+            bone["inherit_rate"] = r.f32()
+        if flags & 0x0400:
+            bone["fixed_axis"] = r.vec(3)
+        if flags & 0x0800:
+            bone["local_axis_x"] = r.vec(3)
+            bone["local_axis_z"] = r.vec(3)
+        if flags & 0x2000:
+            bone["external_parent_key"] = r.i32()
+        if flags & 0x0020:
+            ik = {"target_bone_index": r.index(bone_width),
+                  "loop_count": r.i32(), "angle_limit": r.f32()}
+            link_count = r.i32()
+            if not 0 <= link_count <= bone_count + 10000:
+                raise PMXError(f"Invalid IK link count on bone {bone_id}: {link_count}")
+            links = []
+            for _ in range(link_count):
+                link = {"bone_index": r.index(bone_width)}
+                if r.u8():
+                    link["limit_min"] = r.vec(3)
+                    link["limit_max"] = r.vec(3)
+                links.append(link)
+            ik["links"] = links
+            bone["ik"] = ik
+        bones.append(bone)
+    for bone in bones:
+        parent = bone["parent_index"]
+        if parent < -1 or parent >= bone_count or parent == bone["index"]:
+            raise PMXError(f"Bone {bone['index']} has invalid parent index {parent}")
     obj_path.parent.mkdir(parents=True, exist_ok=True)
     with obj_path.open("w", encoding="utf-8", newline="\n") as out:
         out.write("# Generated from PMX; source coordinates are preserved.\n")
@@ -180,11 +228,12 @@ def export_mesh(source: Path, obj_path: Path, sidecar_path: Path):
         "uv0": uvs,
         "additional_uv": extras,
         "skinning": skin,
+        "bones": bones,
         "materials": materials,
         "textures": textures,
         "limitations": [
             "OBJ carries static geometry only; skinning data is in this JSON sidecar.",
-            "Bone hierarchy and inverse bind matrices are not exported by this first-stage tool.",
+            "Inverse bind matrices are not generated; bone names, hierarchy, PMX positions, flags and IK links are preserved.",
             "SDEF and QDEF vertices are rejected rather than approximated.",
             "PMX material shaders and physics are not converted.",
             "Coordinate axes and scale are deliberately left unchanged."
