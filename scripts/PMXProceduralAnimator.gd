@@ -77,3 +77,6 @@ func _process(delta: float) -> void:
             angle = 0.16 * side if kind == "leg" else 0.35
         var base: Quaternion = entry["base"]
         skeleton.set_bone_pose_rotation(index, base * Quaternion(Vector3.RIGHT, angle))
+
+func get_mapped_bone_count() -> int:
+    return _bones.size()
