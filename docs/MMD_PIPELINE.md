@@ -15,7 +15,7 @@
 
 ## 분석 및 변환 도구
 - tools/pmx_inspect.py: PMX 바이너리 구조 읽기 전용 검사
-- tools/pmx_mesh_export.py: 메시/스키닝/본/Morph/물리 sidecar 추출
+- tools/pmx_mesh_export.py: 메시/스키닝/본/Morph/물리 sidecar 추출. PMX 재질의 diffuse/specular/specular power/ambient/draw flags/edge 값을 sidecar에 보존
 - tools/sidecar_to_glb.py: GLB 스켈레탈 메시 생성
 - tools/pmx_morph_manifest.py: 엔진 중립 Morph manifest 생성
 - tools/pmx_morph_runtime.py: Group/Bone/Material Morph 명령 평가
@@ -37,7 +37,7 @@ py -3 tools/pmx_morph_runtime.py "model.morph.json" --weights "{\"2\":1.0}" --ou
 5. Godot가 GLB를 glTF 리소스로 임포트하도록 한다. 플레이어 씬은 해당 경로에 GLB가 존재하면 자동 인스턴스하고, 없으면 테스트용 캡슐을 표시한다.
 6. Skeleton3D의 본 이름/계층과 PMX 본 테이블을 대조한다.
 7. Bone Morph 명령을 Skeleton3D 로컬 포즈 어댑터에 연결한다. 좌표 변환과 애니메이션 평가 순서를 모델별로 검증한다.
-8. Material Morph는 PMX 재질 인덱스 순서로 PMXMaterialMorphDriver의 pmx_materials에 재질을 지정하고, 해당 런타임 재질을 MeshInstance3D 표면에 연결한다. ShaderMaterial은 shader_parameter_names로 파라미터 이름을 매핑한다. StandardMaterial3D는 diffuse/ambient 및 specular-power를 근사하므로 원본 MMD 재질과 동일하지 않다.
+8. PMX 재질 기본값을 sidecar에서 읽어 Godot Material 리소스를 구성한다. PMXMaterialMorphDriver의 pmx_materials를 PMX 재질 인덱스 순서로 채우고 target_mesh_instances에 전체 재질 표면을 가진 MeshInstance3D를 지정한다. 드라이버는 surface index와 PMX material index가 같은 경우 surface override를 연결한다. ShaderMaterial은 shader_parameter_names로 파라미터 이름을 매핑한다. StandardMaterial3D는 PMX 조명 모델과 1:1 대응하지 않으므로 셰이더 기반 재질을 권장한다.
 9. Vertex Morph가 있는 모델은 glTF blend shape 생성 경로를 별도 구현하고, 실제 Mesh blend shape로 임포트된 경우에만 가중치를 적용한다.
 10. IK, 물리, 헤어/의상 시뮬레이션은 Godot SkeletonIK3D / PhysicalBoneSimulator3D / Joint3D 등을 이용해 별도로 재구성한다.
 
@@ -60,6 +60,6 @@ Plugins/MMDGMorphRuntime와 tools/ue5는 이전 엔진 실험 코드다. 현재 
 - [x] Godot 4.8 프로젝트 및 Windows 호스트 러너 빌드 구성
 - [ ] 실제 캐릭터 GLB 임포트 및 화면 검수
 - [ ] 본 축/스케일/웨이트 검수
-- [x] Bone Morph 명령의 Godot Skeleton3D 초기 어댑터 추가 (좌표/포즈 검수 전)\n- [x] Material Morph 명령의 Godot Material/ShaderMaterial 초기 어댑터 추가 (재질 인덱스 연결 및 시각 검수 전)
+- [x] Bone Morph 명령의 Godot Skeleton3D 초기 어댑터 추가 (좌표/포즈 검수 전)\n- [x] Material Morph 명령의 Godot Material/ShaderMaterial 초기 어댑터 추가 (재질 인덱스 연결 및 시각 검수 전)\n- [x] PMX 재질 기본 파라미터를 sidecar에 보존하고 Godot mesh surface override 연결 경로 추가
 - [ ] Vertex Morph 변환 및 적용
 - [ ] 헤어/의상 물리 및 게임 애니메이션 검수
