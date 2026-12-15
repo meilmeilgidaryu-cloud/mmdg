@@ -1,6 +1,7 @@
 extends SceneTree
 
 var failures: Array[String] = []
+var _scene_under_test: Node
 
 func _initialize() -> void:
     call_deferred("_run")
@@ -14,6 +15,7 @@ func _run() -> void:
 
     var scene := packed.instantiate()
     root.add_child(scene)
+    _scene_under_test = scene
     await process_frame
     await physics_frame
 
@@ -68,6 +70,9 @@ func _run() -> void:
 
     if failures.is_empty():
         print("PLAYABLE_SMOKE_TEST_PASS: model, skeleton, camera and WASD movement verified; travel=%.3fm" % travel)
+        if is_instance_valid(_scene_under_test):
+            _scene_under_test.queue_free()
+            await process_frame
         quit(0)
     else:
         for failure in failures:
@@ -98,4 +103,7 @@ func _fail(message: String) -> void:
 func _finish() -> void:
     for failure in failures:
         push_error("PLAYABLE_SMOKE_TEST_FAIL: " + failure)
+    if is_instance_valid(_scene_under_test):
+        _scene_under_test.queue_free()
+        await process_frame
     quit(1)
