@@ -88,6 +88,11 @@ static func _load_texture(texture_root: String, texture_name: String) -> Texture
         push_warning("PMXMaterialFactory: Rejected texture path outside texture root: " + texture_name)
         return null
 
+    if candidate.begins_with("res://") and ResourceLoader.exists(candidate):
+        var imported_texture := ResourceLoader.load(candidate) as Texture2D
+        if imported_texture != null:
+            return imported_texture
+
     if not FileAccess.file_exists(candidate):
         var root := DirAccess.open(normalized_root)
         if root == null:
@@ -97,10 +102,6 @@ static func _load_texture(texture_root: String, texture_name: String) -> Texture
             return null
         candidate = resolved
 
-    if candidate.begins_with("res://") and ResourceLoader.exists(candidate):
-        var imported_texture := ResourceLoader.load(candidate) as Texture2D
-        if imported_texture != null:
-            return imported_texture
     var image := Image.new()
     var error := image.load(candidate)
     if error != OK:
