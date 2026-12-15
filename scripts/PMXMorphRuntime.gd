@@ -4,7 +4,6 @@ class_name PMXMorphRuntime
 ## Both adapters consume the same mmdg-pmx-runtime-commands-v1 JSON file.
 @export var bone_driver: PMXBoneMorphDriver
 @export var material_driver: PMXMaterialMorphDriver
-@export var ik_driver: PMXIKDriver
 
 signal morphs_applied(command_path: String)
 signal morph_application_failed(command_path: String, reason: String)
@@ -41,8 +40,6 @@ func apply_commands_file(path: String) -> bool:
     if material_driver != null:
         material_ok = material_driver.apply_commands_file(path)
 
-    if bone_ok and ik_driver != null:
-        ik_driver.solve_all()
 
     if not bone_ok or not material_ok:
         var reason := "One or more morph adapters rejected the command file."
