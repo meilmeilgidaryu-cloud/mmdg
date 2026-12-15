@@ -81,12 +81,7 @@ func configure(target_model: Node3D, target_skeleton: Skeleton3D) -> bool:
     # Keep the PMX model root as a sibling and move its skeleton into that slot.
     _source_root.global_transform = target_model.global_transform
     target_model.reparent(_source_skeleton, true)
-    target_skeleton.reparent(_source_skeleton, true)
     _target_skeleton = target_skeleton
-    var target_meshes: Array[MeshInstance3D] = []
-    _collect_meshes(target_model, target_meshes)
-    for mesh in target_meshes:
-        mesh.skeleton = mesh.get_path_to(target_skeleton)
 
     _retarget_modifier = RetargetModifier3D.new()
     _retarget_modifier.name = "CammyMotionRetarget"
@@ -96,6 +91,11 @@ func configure(target_model: Node3D, target_skeleton: Skeleton3D) -> bool:
     _retarget_modifier.set_rotation_enabled(true)
     _retarget_modifier.set_scale_enabled(false)
     _source_skeleton.add_child(_retarget_modifier)
+    target_skeleton.reparent(_retarget_modifier, true)
+    var target_meshes: Array[MeshInstance3D] = []
+    _collect_meshes(target_model, target_meshes)
+    for mesh in target_meshes:
+        mesh.skeleton = mesh.get_path_to(target_skeleton)
 
     _set_looping(["Idle_relaxed", "Walk_forwards", "Run_jog_forwards", "Run_sprint", "Jump_in_the_air"])
     _animation_player.play("Idle_relaxed", 0.18)
