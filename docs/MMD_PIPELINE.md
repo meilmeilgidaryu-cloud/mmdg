@@ -37,7 +37,7 @@ py -3 tools/pmx_morph_runtime.py "model.morph.json" --weights "{\"2\":1.0}" --ou
 5. Godot가 GLB를 glTF 리소스로 임포트하도록 한다. 플레이어 씬은 해당 경로에 GLB가 존재하면 자동 인스턴스하고, 없으면 테스트용 캡슐을 표시한다.
 6. Skeleton3D의 본 이름/계층과 PMX 본 테이블을 대조한다.
 7. Bone Morph 명령을 Skeleton3D 로컬 포즈 어댑터에 연결한다. 좌표 변환과 애니메이션 평가 순서를 모델별로 검증한다.
-8. Material Morph는 ShaderMaterial 파라미터 및 원본 재질 기준값을 이용해 재구성한다.
+8. Material Morph는 PMX 재질 인덱스 순서로 PMXMaterialMorphDriver의 pmx_materials에 재질을 지정하고, 해당 런타임 재질을 MeshInstance3D 표면에 연결한다. ShaderMaterial은 shader_parameter_names로 파라미터 이름을 매핑한다. StandardMaterial3D는 diffuse/ambient 및 specular-power를 근사하므로 원본 MMD 재질과 동일하지 않다.
 9. Vertex Morph가 있는 모델은 glTF blend shape 생성 경로를 별도 구현하고, 실제 Mesh blend shape로 임포트된 경우에만 가중치를 적용한다.
 10. IK, 물리, 헤어/의상 시뮬레이션은 Godot SkeletonIK3D / PhysicalBoneSimulator3D / Joint3D 등을 이용해 별도로 재구성한다.
 
@@ -60,6 +60,6 @@ Plugins/MMDGMorphRuntime와 tools/ue5는 이전 엔진 실험 코드다. 현재 
 - [x] Godot 4.8 프로젝트 및 Windows 호스트 러너 빌드 구성
 - [ ] 실제 캐릭터 GLB 임포트 및 화면 검수
 - [ ] 본 축/스케일/웨이트 검수
-- [x] Bone Morph 명령의 Godot Skeleton3D 초기 어댑터 추가 (좌표/포즈 검수 전)
+- [x] Bone Morph 명령의 Godot Skeleton3D 초기 어댑터 추가 (좌표/포즈 검수 전)\n- [x] Material Morph 명령의 Godot Material/ShaderMaterial 초기 어댑터 추가 (재질 인덱스 연결 및 시각 검수 전)
 - [ ] Vertex Morph 변환 및 적용
 - [ ] 헤어/의상 물리 및 게임 애니메이션 검수
