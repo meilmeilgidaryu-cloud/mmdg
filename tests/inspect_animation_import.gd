@@ -31,6 +31,27 @@ func _run() -> void:
         push_error("Imported assets lack either animation clips or a usable source skeleton.")
         quit(4)
         return
+    var merged_path := "res://characters/animation_source/retarget_source.glb"
+    var merged_packed := ResourceLoader.load(merged_path) as PackedScene
+    if merged_packed == null:
+        push_error("Merged retarget source GLB did not import as a PackedScene.")
+        quit(5)
+        return
+    var merged_instance := merged_packed.instantiate()
+    root.add_child(merged_instance)
+    var merged_report := _inspect_tree(merged_instance)
+    var merged_names: Array = merged_report["animation_names"]
+    var required := ["Idle_relaxed", "Walk_forwards", "Run_jog_forwards", "Run_sprint", "Jump_take_off", "Jump_in_the_air", "Jump_landing"]
+    for required_name in required:
+        if not merged_names.has(required_name):
+            push_error("Merged animation library is missing required clip: " + required_name)
+            quit(6)
+            return
+    if int(merged_report["skeleton_count"]) != 1 or int(merged_report["animation_count"]) < 20:
+        push_error("Merged source rig is incomplete: " + JSON.stringify(merged_report))
+        quit(7)
+        return
+    print("RETARGET_SOURCE_READY: skeletons=%d clips=%d required=%s" % [merged_report["skeleton_count"], merged_report["animation_count"], JSON.stringify(required)])
     print("ANIMATION_IMPORT_INSPECTION_PASS")
     quit(0)
 
