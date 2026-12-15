@@ -338,6 +338,21 @@ def export_mesh(source: Path, obj_path: Path, sidecar_path: Path):
         }
         joints.append(joint)
 
+    # Validate physics references before writing a sidecar that looks usable.
+    for body in rigid_bodies:
+        bone_ref = body["bone_index"]
+        if bone_ref != -1 and not 0 <= bone_ref < bone_count:
+            raise PMXError(f"Rigid body {body['index']} references invalid bone {bone_ref}")
+        if body["shape"] not in (0, 1, 2):
+            raise PMXError(f"Rigid body {body['index']} has unsupported shape {body['shape']}")
+        if body["mode"] not in (0, 1, 2):
+            raise PMXError(f"Rigid body {body['index']} has unsupported mode {body['mode']}")
+    for joint in joints:
+        for key in ("rigid_body_a", "rigid_body_b"):
+            body_ref = joint[key]
+            if body_ref != -1 and not 0 <= body_ref < rigid_count:
+                raise PMXError(f"Joint {joint['index']} references invalid rigid body {body_ref}")
+
     # Validate cross-section references before writing a sidecar that looks usable.
     for morph in morphs:
         for item in morph["items"]:
