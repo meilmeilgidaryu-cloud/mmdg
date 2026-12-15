@@ -54,6 +54,13 @@ jobs:
             Write-Host "PASS: $path ($($item.Length) bytes)"
           }
 
+      - name: Run PMX inspector unit tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          py -3 --version
+          py -3 -m unittest discover -s tests -v
+
       - name: Validate Unreal build prerequisites
         shell: pwsh
         run: |
