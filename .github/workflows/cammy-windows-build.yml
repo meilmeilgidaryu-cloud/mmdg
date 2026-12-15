@@ -11,6 +11,7 @@ on:
       - 'project.godot'
       - 'export_presets.cfg'
       - 'scenes/**'
+      - 'tests/**'
   workflow_dispatch:
 
 permissions:
@@ -110,12 +111,24 @@ jobs:
           Copy-Item -Path (Join-Path $templateExtract 'templates\*') -Destination $templateRoot -Recurse -Force
           "GODOT_EXE=$($godot.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: Import and export Windows game
+      - name: Import project resources
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           & $env:GODOT_EXE --headless --editor --path . --import --quit
           if ($LASTEXITCODE -ne 0) { throw "Godot import failed: $LASTEXITCODE" }
+
+      - name: Runtime smoke test (character, skeleton, camera and movement)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & $env:GODOT_EXE --headless --path . --script res://tests/playable_smoke_test.gd
+          if ($LASTEXITCODE -ne 0) { throw "Playable runtime smoke test failed: $LASTEXITCODE" }
+
+      - name: Export Windows x86_64 game
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Path build -Force | Out-Null
           & $env:GODOT_EXE --headless --path . --export-release 'Windows Desktop' 'build/MMDG-Cammy.exe'
           if ($LASTEXITCODE -ne 0) { throw "Windows export failed: $LASTEXITCODE" }
