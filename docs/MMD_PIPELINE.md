@@ -101,3 +101,28 @@ py -3 tools/pmx_mesh_export.py "path\\to\\model.pmx"
 - 물리 파서는 강체의 형상/크기/위치/회전/질량/감쇠/반발/마찰/모드와 조인트의 연결/제한/스프링 파라미터를 보존한다. Chaos Body/Constraint 생성은 별도 변환 단계다. PMX 2.1 soft-body 데이터는 현재 디코딩하지 않고 trailing byte 수로 남긴다.
 - 다음 구현 단계는 identity bind orientation 가정의 유효성을 원본 모델에서 확인하고, 명시적인 좌표계/단위 변환 정책과 glTF 스켈레탈 메시 생성을 구현하는 것이다.
 
+
+
+## GLB 스켈레탈 메시 생성기 (초기 구현)
+
+두 단계로 실행한다.
+
+```powershell
+py -3 tools/pmx_mesh_export.py "path\\to\\model.pmx"
+py -3 tools/sidecar_to_glb.py "path\\to\\model.skin.json" --output "path\\to\\model.glb"
+```
+
+GLB 출력 범위:
+- PMX 정점/노멀/UV와 원본 face index를 사용한 재질별 primitive
+- BDEF1/BDEF2/BDEF4 웨이트를 glTF JOINTS_0 / WEIGHTS_0로 변환
+- 본 노드 계층, 상대 이동, inverse bind matrix 후보로 glTF skin 구성
+- glTF 기본 PBR 재질 슬롯 생성
+
+중요한 제약:
+- sidecar의 bind pose는 본 회전을 identity로 간주한 translation-only 근사다. 이 GLB는 파이프라인 초기 산출물이며 원본 MMD 포즈와 일치한다고 보증하지 않는다.
+- SDEF/QDEF는 원본 파서 단계에서 거부한다.
+- MMD Bone Morph / Material Morph, IK 평가, PMX 강체·조인트는 sidecar에 보존될 뿐 GLB 애니메이션/Chaos로 변환되지 않는다.
+- PMX 2.1 soft-body 데이터가 미해석 trailing bytes로 남으면 GLB 생성을 중단한다.
+- 텍스처 이미지 자체는 GLB에 임베드하지 않으며, MMD toon/Raycast 셰이딩도 변환하지 않는다.
+- 좌표축과 단위는 자동 변환하지 않는다. Unreal에 임포트하기 전 Blender 또는 별도 변환 단계에서 축/스케일 정책을 명시해야 한다.
+- 따라서 생성 GLB는 즉시 게임에 투입 가능한 승인 에셋이 아니라, 스켈레탈 메시 변환을 검증하기 위한 중간 산출물이다.
