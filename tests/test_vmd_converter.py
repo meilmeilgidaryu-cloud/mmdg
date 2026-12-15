@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from vmd_to_json import convert_vmd
+from sidecar_to_glb import build_vertex_morph_targets
 
 
 def make_vmd():
@@ -46,6 +47,20 @@ class VMDConverterTests(unittest.TestCase):
             source.write_bytes(b"not a vmd")
             with self.assertRaises(ValueError):
                 convert_vmd(source, Path(tmp) / "bad.json")
+
+    def test_vertex_and_group_morphs_expand_to_blend_shapes(self):
+        morphs = [
+            {"name": "smile", "type": 1, "items": [
+                {"vertex_index": 0, "offset": [1.0, 0.0, 0.0]}
+            ]},
+            {"name": "smile_group", "type": 0, "items": [
+                {"morph_index": 0, "weight": 0.5}
+            ]}
+        ]
+        targets = build_vertex_morph_targets(morphs, 2)
+        self.assertEqual([item["name"] for item in targets], ["smile", "smile_group"])
+        self.assertEqual(targets[0]["deltas"][0], [1.0, 0.0, 0.0])
+        self.assertEqual(targets[1]["deltas"][0], [0.5, 0.0, 0.0])
 
 
 if __name__ == "__main__":
