@@ -187,6 +187,22 @@ py -3 tools/pmx_morph_runtime.py "path\\to\\model.morph.json" --weights "{\"2\":
 중요한 통합 조건과 제한:
 - `SourceToUnrealTransform`은 PMX 원본 좌표/단위를 Unreal 좌표/센티미터로 매핑하는 명시적 변환이다. 기본값은 Identity이며, 실제 모델의 축/단위를 검증해 설정하기 전에는 기본값으로 본 Morph를 적용하지 않는다.
 - 본 변환은 현재 컴포넌트 공간의 캡처 기준 포즈에 오프셋을 더한다. 애니메이션 평가 이후 호출해야 하며, 기준 포즈/애니메이션이 바뀌면 캐시를 초기화해야 한다. 이것은 아직 AnimGraph 노드나 Control Rig 통합이 아니다.
-- 이 플러그인은 Bone/Material Morph 명령의 초기 적용 계층이다. Flip Morph, Vertex/UV Morph 버퍼 갱신, 물리 impulse, PMX IK, Chaos 강체/Constraint 생성은 지원하지 않는다.
+- 이 플러그인은 Bone/Material Morph 명령의 초기 적용 계층이다. Vertex Morph는 동일한 이름으로 사전 임포트된 Unreal Morph Target에 가중치를 전달한다. PMX 정점 오프셋으로부터 Unreal Morph Target 지오메트리를 자동 생성하지는 않는다. UV Morph, Flip Morph, 물리 impulse, PMX IK, Chaos 강체/Constraint 생성은 지원하지 않는다.
 - Material 파라미터는 대상 머티리얼에서 위 이름으로 직접 구현해야 한다. toon/Raycast 셰이더를 자동 재현하지 않는다.
 - 현재 저장소에는 Unreal `.uproject`가 없으므로 이 플러그인은 프로젝트에 연결/컴파일되지 않았다. 실제 UE 버전에서 API 호환성, 본 공간, 좌표 변환, 시각 결과를 검증해야 한다.
+
+
+### Vertex Morph 적용 경로 추가
+
+런타임 평가기는 활성 PMX Vertex Morph의 가중치를 `vertex_morph_commands`에 원본 Morph 이름으로 기록한다. `UPMXMorphCommandComponent`는 대상 Skeletal Mesh에 같은 이름의 Morph Target이 존재하면 `SetMorphTarget`으로 가중치를 적용하고, 다음 명령에서 사라진 이전 Morph Target은 0으로 초기화한다. 따라서 실제 적용을 위해서는 PMX Vertex Morph 정점 오프셋으로 생성된 Morph Target 지오메트리가 먼저 Skeletal Mesh에 임포트되어 있어야 한다. 현재 제공 모델은 분석상 Vertex Morph가 0개이고 Bone Morph가 33개이므로 이 경로만으로 표정 전체가 재현되지는 않는다.
+
+### 가장 빠른 Unreal Editor 연결 절차
+
+1. Unreal Editor에서 C++ 기반의 빈 Games 프로젝트를 생성한다(설치된 UE5 버전을 사용).
+2. 저장소의 `Plugins/MMDGMorphRuntime` 폴더를 프로젝트 루트의 `Plugins/MMDGMorphRuntime`로 복사한다.
+3. 프로젝트를 닫고 `.uproject`를 우클릭해 IDE 프로젝트 파일을 생성한 뒤, 프로젝트 타깃을 빌드한다. 이 단계가 실제 플러그인 컴파일이다.
+4. 프로젝트를 열어 Plugins 창에서 **MMDG Morph Runtime**을 활성화하고 재시작한다.
+5. PMX에서 변환한 Skeletal Mesh를 임포트하고 캐릭터 Actor에 `PMXMorphCommandComponent`를 추가한다. `TargetMesh`에 실제 SkeletalMeshComponent를 지정한다.
+6. `SourceToUnrealTransform`을 모델 축/단위에 맞게 설정하고, 런타임 JSON을 `LoadCommandsFromFile`로 읽은 뒤 애니메이션 포즈 평가 후 `ApplyCommands`를 호출한다.
+
+현재 저장소에는 `.uproject`와 실제 Skeletal Mesh 에셋이 없으므로 이 절차를 대신 실행하거나 컴파일 성공을 확인할 수는 없다. `SetMorphTarget`은 Unreal의 공식 SkeletalMeshComponent API이며 대상 에셋에 이름이 일치하는 Morph Target이 있어야 동작한다.
