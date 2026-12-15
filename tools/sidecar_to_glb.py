@@ -59,7 +59,7 @@ def bounds(rows):
             [max(row[i] for row in rows) for i in range(len(rows[0]))])
 
 
-def build_glb(sidecar_path: Path, output_path: Path):
+def build_glb(sidecar_path: Path, output_path: Path, approximate_deform: bool = False):
     data = json.loads(sidecar_path.read_text(encoding="utf-8"))
     positions = data["positions"]
     normals = data["normals"]
@@ -95,7 +95,17 @@ def build_glb(sidecar_path: Path, output_path: Path):
             current = parents[current]
 
     joints, weights = [], []
+    approximated_types = set()
     for vertex_id, item in enumerate(skin):
+        deform_type = item["type"]
+        if deform_type in (3, 4):
+            if not approximate_deform:
+                label = "SDEF" if deform_type == 3 else "QDEF"
+                raise ExportError(
+                    f"Vertex {vertex_id} uses {label}; pass --approximate-deform "
+                    "to export its influences as linear-blend skinning"
+                )
+            approximated_types.add(deform_type)
         ids = list(item["bone_indices"])
         ws = list(item["weights"])
         if len(ids) != len(ws) or not ids or len(ids) > 4:
@@ -184,6 +194,18 @@ def build_glb(sidecar_path: Path, output_path: Path):
         "meshes": [{"name": data.get("model_name") or "PMX_Mesh",
                     "primitives": primitives}],
         "materials": gltf_materials,
+        "extras": {
+            "sourceFormat": "PMX",
+            "pmxMorphs": data.get("morphs", []),
+            "pmxDisplayFrames": data.get("display_frames", []),
+            "pmxRigidBodies": data.get("rigid_bodies", []),
+            "pmxJoints": data.get("joints", []),
+            "deformApproximation": sorted(approximated_types),
+            "limitations": [
+                "PMX bone morphs and physics are retained as extras, not native glTF animation or physics.",
+                "SDEF/QDEF are linear-blend approximations when explicitly enabled."
+            ]
+        },
         "skins": [{"name": "PMX_Skeleton", "joints": list(range(bone_count)),
                    "skeleton": roots[0] if len(roots) == 1 else None,
                    "inverseBindMatrices": inverse_accessor}],
@@ -202,20 +224,26 @@ def build_glb(sidecar_path: Path, output_path: Path):
     total_length = 12 + 8 + len(json_chunk) + 8 + len(bin_chunk)
     glb = (struct.pack("<4sII", b"glTF", 2, total_length) +
            struct.pack("<I4s", len(json_chunk), b"JSON") + json_chunk +
-           struct.pack("<I4s", len(bin_chunk), b"BIN\\x00") + bin_chunk)
+           struct.pack("<I4s", len(bin_chunk), b"BIN\x00") + bin_chunk)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_bytes(glb)
     return {"glb": str(output_path), "vertices": vertex_count,
-            "bones": bone_count, "primitives": len(primitives)}
+            "bones": bone_count, "primitives": len(primitives),
+            "approximated_deform_types": sorted(approximated_types)}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sidecar", type=Path)
     parser.add_argument("--output", type=Path)
+    parser.add_argument(
+        "--approximate-deform", action="store_true",
+        help="Explicitly approximate SDEF/QDEF influences as glTF linear-blend skinning"
+    )
     args = parser.parse_args()
     output = args.output or args.sidecar.with_suffix(".glb")
-    print(json.dumps(build_glb(args.sidecar, output), ensure_ascii=False, indent=2))
+    print(json.dumps(build_glb(args.sidecar, output, args.approximate_deform),
+                     ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":
