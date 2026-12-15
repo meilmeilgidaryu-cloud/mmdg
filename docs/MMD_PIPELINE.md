@@ -166,3 +166,27 @@ py -3 tools/pmx_morph_runtime.py "path\\to\\model.morph.json" --weights "{\"2\":
 - Bone quaternion 누적은 엔진 중립 참조 정책이며 MMD 원본 런타임과 동일하다고 단정하지 않는다.
 - Material 명령은 곱셈 항등원 기준의 상대 파라미터다. Unreal 어댑터는 원본 재질 기준값과 결합해야 한다.
 - 이 도구는 Unreal Editor/게임 런타임에서 실행되는 플러그인이 아니라 중간 JSON 명령 생성기다.
+
+
+## Unreal Engine 런타임 플러그인 (초기 연결 계층)
+
+`Plugins/MMDGMorphRuntime`에 Unreal Runtime 플러그인 골격과 `UPMXMorphCommandComponent`를 추가했다.
+
+1. 저장소의 `Plugins/MMDGMorphRuntime/MMDGMorphRuntime.uplugin`을 Unreal 프로젝트의 `Plugins` 아래에 둔다.
+2. 프로젝트를 C++ 프로젝트로 생성/갱신하고 에디터에서 플러그인을 활성화한다.
+3. PMX sidecar → morph manifest → runtime command JSON 순서로 생성한다.
+4. 캐릭터 Actor에 `PMXMorphCommandComponent`를 추가하고 대상 SkeletalMeshComponent를 지정한다.
+5. `LoadCommandsFromFile`로 JSON을 읽고, 애니메이션 포즈 평가가 끝난 시점에 `ApplyCommands`를 호출한다.
+6. 본 기준 포즈를 바꾸면 `ClearCachedBoneBases`를 호출해 캐시를 비운다.
+
+런타임 JSON은 Morph manifest의 본 인덱스-이름 표를 함께 포함한다. 본 이름은 Unreal Skeleton의 본 이름과 일치해야 한다. Material Instance에는 다음 파라미터 이름을 선언해야 한다.
+
+- Vector: `MMD_Diffuse`, `MMD_Specular`, `MMD_Ambient`, `MMD_EdgeColor`, `MMD_TextureTint`, `MMD_SphereTint`, `MMD_ToonTint`
+- Scalar: `MMD_SpecularPower`, `MMD_EdgeSize`
+
+중요한 통합 조건과 제한:
+- `SourceToUnrealTransform`은 PMX 원본 좌표/단위를 Unreal 좌표/센티미터로 매핑하는 명시적 변환이다. 기본값은 Identity이며, 실제 모델의 축/단위를 검증해 설정하기 전에는 기본값으로 본 Morph를 적용하지 않는다.
+- 본 변환은 현재 컴포넌트 공간의 캡처 기준 포즈에 오프셋을 더한다. 애니메이션 평가 이후 호출해야 하며, 기준 포즈/애니메이션이 바뀌면 캐시를 초기화해야 한다. 이것은 아직 AnimGraph 노드나 Control Rig 통합이 아니다.
+- 이 플러그인은 Bone/Material Morph 명령의 초기 적용 계층이다. Flip Morph, Vertex/UV Morph 버퍼 갱신, 물리 impulse, PMX IK, Chaos 강체/Constraint 생성은 지원하지 않는다.
+- Material 파라미터는 대상 머티리얼에서 위 이름으로 직접 구현해야 한다. toon/Raycast 셰이더를 자동 재현하지 않는다.
+- 현재 저장소에는 Unreal `.uproject`가 없으므로 이 플러그인은 프로젝트에 연결/컴파일되지 않았다. 실제 UE 버전에서 API 호환성, 본 공간, 좌표 변환, 시각 결과를 검증해야 한다.
