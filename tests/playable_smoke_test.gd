@@ -52,9 +52,19 @@ func _run() -> void:
         for bone_index in range(test_skeleton.get_bone_count()):
             skeleton_before.append(test_skeleton.get_bone_pose_rotation(bone_index))
 
+    var walk_leg_samples: Dictionary = {}
+    if test_skeleton != null:
+        for bone_name in ["左足", "右足", "左ひざ", "右ひざ"]:
+            var bone_index := test_skeleton.find_bone(bone_name)
+            if bone_index >= 0:
+                walk_leg_samples[bone_name] = []
     Input.action_press("move_forward")
     for _frame in range(48):
         await physics_frame
+        if test_skeleton != null:
+            for bone_name in walk_leg_samples:
+                var bone_index := test_skeleton.find_bone(bone_name)
+                walk_leg_samples[bone_name].append(test_skeleton.get_bone_pose_rotation(bone_index))
     Input.action_release("move_forward")
     await process_frame
     var travel := Vector2(player.global_position.x, player.global_position.z).length()
@@ -73,6 +83,20 @@ func _run() -> void:
             print("CC0_MOTION_RETARGET_PASS: clips=%d active=%s" % [retargeter.get_animation_count(), retargeter.get_current_animation()])
     if travel < 0.15 or travel > 6.0:
         _fail("WASD movement speed is outside the expected range; measured travel %.3f m in 48 physics frames." % travel)
+
+    for bone_name in ["左足", "右足", "左ひざ", "右ひざ"]:
+        if not walk_leg_samples.has(bone_name) or walk_leg_samples[bone_name].size() < 2:
+            _fail("Walk cycle test could not sample PMX gait bone: " + bone_name)
+        else:
+            var samples: Array = walk_leg_samples[bone_name]
+            var reference: Quaternion = samples[0]
+            var variation := 0.0
+            for sample in samples:
+                variation = maxf(variation, reference.angle_to(sample))
+            if variation < 0.045:
+                _fail("Walk cycle did not animate gait bone %s; maximum rotation change %.4f rad." % [bone_name, variation])
+            else:
+                print("WALK_GAIT_BONE_PASS: %s rotation_change=%.3f rad" % [bone_name, variation])
 
     if test_skeleton != null:
         var left_arm := test_skeleton.find_bone("左腕")
