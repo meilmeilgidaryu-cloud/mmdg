@@ -19,6 +19,8 @@ func configure_skeleton(target_skeleton: Skeleton3D, sidecar_path: String) -> vo
     _bone_follow_offsets.clear()
     if _skeleton == null:
         return
+    if not _skeleton.skeleton_updated.is_connected(_sync_bone_follow_bodies):
+        _skeleton.skeleton_updated.connect(_sync_bone_follow_bodies)
     var source_to_target: Dictionary = {}
     var sidecar_file := FileAccess.open(sidecar_path, FileAccess.READ)
     if sidecar_file == null:
@@ -51,7 +53,7 @@ func configure_skeleton(target_skeleton: Skeleton3D, sidecar_path: String) -> vo
             "offset": bone_pose.affine_inverse() * skeleton_space_body
         })
 
-func _process(_delta: float) -> void:
+func _sync_bone_follow_bodies() -> void:
     if _skeleton == null:
         return
     for follow in _bone_follow_offsets:
