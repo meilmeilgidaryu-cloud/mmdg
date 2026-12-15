@@ -72,10 +72,41 @@ func configure(target_model: Node3D, target_skeleton: Skeleton3D) -> bool:
         _source_root = null
         return false
 
+    # A custom SkeletonProfile needs the virtual parent hierarchy as well as
+    # names. Without it, RetargetModifier3D can match bones but transfer an
+    # incorrect local pose, leaving the PMX arms close to a rigid T-pose.
     var profile := SkeletonProfile.new()
     profile.bone_size = HUMANOID_BONES.size()
+    profile.root_bone = &"全ての親"
+    profile.scale_base_bone = &"下半身"
+    var profile_parents := {
+        "全ての親": "",
+        "下半身": "全ての親",
+        "上半身": "下半身",
+        "上半身2": "上半身",
+        "首": "上半身2",
+        "頭": "首",
+        "左肩": "上半身2",
+        "左腕": "左肩",
+        "左ひじ": "左腕",
+        "左手首": "左ひじ",
+        "右肩": "上半身2",
+        "右腕": "右肩",
+        "右ひじ": "右腕",
+        "右手首": "右ひじ",
+        "左足": "下半身",
+        "左ひざ": "左足",
+        "左足首": "左ひざ",
+        "左つま先": "左足首",
+        "右足": "下半身",
+        "右ひざ": "右足",
+        "右足首": "右ひざ",
+        "右つま先": "右足首"
+    }
     for profile_index in range(HUMANOID_BONES.size()):
-        profile.set_bone_name(profile_index, HUMANOID_BONES[profile_index])
+        var bone_name := HUMANOID_BONES[profile_index]
+        profile.set_bone_name(profile_index, bone_name)
+        profile.set_bone_parent(profile_index, StringName(profile_parents[bone_name]))
 
     # Godot's RetargetModifier3D registers direct Skeleton3D children only.
     # Keep the PMX model root as a sibling and move its skeleton into that slot.
