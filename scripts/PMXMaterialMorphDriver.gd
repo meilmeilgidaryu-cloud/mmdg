@@ -143,7 +143,8 @@ func _capture_material_values(material: Material) -> Dictionary:
         var standard := material as StandardMaterial3D
         values["diffuse"] = standard.albedo_color
         values["specular"] = standard.metallic_specular
-        values["specular_power"] = standard.roughness
+        values["roughness"] = standard.roughness
+        values["specular_power"] = float(material.get_meta("pmx_specular_power", 0.0))
         values["ambient"] = standard.emission
     elif material is ShaderMaterial:
         var shader := material as ShaderMaterial
@@ -157,7 +158,7 @@ func _write_material_values(material: Material, values: Dictionary) -> void:
         var standard := material as StandardMaterial3D
         if values.has("diffuse"): standard.albedo_color = values["diffuse"]
         if values.has("specular"): standard.metallic_specular = float(values["specular"])
-        if values.has("specular_power"): standard.roughness = float(values["specular_power"])
+        if values.has("roughness"): standard.roughness = float(values["roughness"])
         if values.has("ambient"): standard.emission = values["ambient"]
     elif material is ShaderMaterial:
         var shader := material as ShaderMaterial
@@ -173,13 +174,21 @@ func _apply_material_command(material: Material, command: Dictionary) -> void:
         if command.has("specular"):
             var specular: Array = command["specular"]
             if specular.size() >= 3:
-                standard.metallic = clampf((float(specular[0]) + float(specular[1]) + float(specular[2])) / 3.0, 0.0, 1.0)
+                var specular_factor := (float(specular[0]) + float(specular[1]) + float(specular[2])) / 3.0
+                standard.metallic_specular = clampf(standard.metallic_specular * specular_factor, 0.0, 1.0)
         if command.has("specular_power"):
-            standard.roughness = clampf(1.0 - float(command["specular_power"]) / 100.0, 0.0, 1.0)
+            var base_power := float(material.get_meta("pmx_specular_power", 0.0))
+            var morphed_power := maxf(0.0, base_power * float(command["specular_power"]))
+            standard.roughness = _power_to_roughness(morphed_power)
         if command.has("ambient"):
             var ambient: Array = command["ambient"]
             if ambient.size() >= 3:
-                standard.emission = Color(float(ambient[0]), float(ambient[1]), float(ambient[2]), 1.0)
+                standard.emission = Color(
+                    standard.emission.r * float(ambient[0]),
+                    standard.emission.g * float(ambient[1]),
+                    standard.emission.b * float(ambient[2]),
+                    standard.emission.a
+                )
                 standard.emission_enabled = true
     elif material is ShaderMaterial:
         var shader := material as ShaderMaterial
@@ -201,6 +210,9 @@ func _apply_material_command(material: Material, command: Dictionary) -> void:
                 ))
             elif current is float or current is int:
                 shader.set_shader_parameter(parameter_name, float(current) * float(incoming))
+
+func _power_to_roughness(power: float) -> float:
+    return clampf(1.0 - sqrt(power / (power + 100.0)), 0.08, 1.0)
 
 func _multiply_color(base: Color, values: Array) -> Color:
     if values.size() < 4:
