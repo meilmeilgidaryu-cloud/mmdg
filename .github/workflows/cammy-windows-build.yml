@@ -12,6 +12,7 @@ on:
       - 'export_presets.cfg'
       - 'scenes/**'
       - 'tests/**'
+      - 'characters/motion/**'
   workflow_dispatch:
 
 permissions:
@@ -66,7 +67,13 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $motionDir = 'characters/motion'
           New-Item -ItemType Directory -Path $motionDir -Force | Out-Null
-          $motions = @(Get-ChildItem -Path 'characters/source' -Filter '*.vmd' -Recurse -File)
+          $motionSources = @('characters/source', 'characters/motion')
+          $motions = @()
+          foreach ($folder in $motionSources) {
+            if (Test-Path -LiteralPath $folder) {
+              $motions += @(Get-ChildItem -Path $folder -Filter '*.vmd' -Recurse -File)
+            }
+          }
           if ($motions.Count -eq 0) {
             Write-Host 'No VMD file in the supplied archive; full-body procedural animation will be used.'
           }
