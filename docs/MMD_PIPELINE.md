@@ -77,3 +77,24 @@ py -3 tools/pmx_inspect.py "path\\to\\model.pmx" --output model-analysis.json
 - [ ] 전투 애니메이션 검수
 - [ ] Unreal 내 시각 품질 승인
 - [ ] Windows 빌드에서 런타임 검증
+
+## 1차 메시 내보내기 도구 (구현됨)
+
+`tools/pmx_mesh_export.py`는 PMX에서 정적 메시 데이터를 OBJ로 내보내고, 스키닝 정보를 별도 JSON으로 보존한다.
+
+```powershell
+py -3 tools/pmx_mesh_export.py "path\\to\\model.pmx"
+# 기본 출력: model.obj 및 model.skin.json
+```
+
+출력 구성:
+- OBJ: 정점 위치, UV0, 노멀, 재질별 face group
+- JSON sidecar: 원본 정점/노멀/UV, 추가 UV 채널, BDEF1/BDEF2/BDEF4 본 인덱스와 웨이트, 재질별 인덱스 범위, 텍스처 참조
+- 원본 좌표계와 스케일은 추측 변환하지 않고 그대로 보존한다.
+
+현재 범위와 주의사항:
+- SDEF/QDEF 정점은 근사 변환하지 않고 명시적으로 중단한다.
+- 본 계층과 inverse bind matrix, IK, Morph, PMX 물리는 아직 내보내지 않는다.
+- OBJ 자체에는 스키닝이 없으며 스키닝 데이터는 sidecar에만 있다. 따라서 이 결과물을 Unreal Skeletal Mesh라고 부르거나 바로 게임 캐릭터로 사용할 수 있다고 간주하면 안 된다.
+- 다음 구현 단계는 PMX 본 계층/로컬 좌표와 bind pose 추출, 이후 FBX 또는 glTF 스켈레탈 메시 생성이다.
+
