@@ -339,6 +339,31 @@ def export_mesh(source: Path, obj_path: Path, sidecar_path: Path):
     trailing_bytes = len(r.data) - r.pos
     if trailing_bytes < 0:
         raise PMXError("Parser advanced beyond end of PMX data")
+    # PMX stores bone bind positions in model space. With the PMX bind
+    # orientation represented as identity, derive parent-relative translations
+    # and column-major inverse bind matrices without changing axes or units.
+    bind_pose = []
+    for bone in bones:
+        parent_index = bone["parent_index"]
+        parent_position = ([0.0, 0.0, 0.0] if parent_index == -1
+                           else bones[parent_index]["position"])
+        local_translation = [
+            bone["position"][axis] - parent_position[axis] for axis in range(3)
+        ]
+        x, y, z = bone["position"]
+        inverse_bind = [
+            1.0, 0.0, 0.0, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+            0.0, 0.0, 1.0, 0.0,
+            -x, -y, -z, 1.0
+        ]
+        bind_pose.append({
+            "bone_index": bone["index"],
+            "local_translation": local_translation,
+            "global_bind_translation": bone["position"],
+            "inverse_bind_matrix_column_major": inverse_bind
+        })
+
     obj_path.parent.mkdir(parents=True, exist_ok=True)
     with obj_path.open("w", encoding="utf-8", newline="\n") as out:
         out.write("# Generated from PMX; source coordinates are preserved.\n")
@@ -371,6 +396,7 @@ def export_mesh(source: Path, obj_path: Path, sidecar_path: Path):
         "additional_uv": extras,
         "skinning": skin,
         "bones": bones,
+        "bind_pose": bind_pose,
         "morphs": morphs,
         "display_frames": display_frames,
         "rigid_bodies": rigid_bodies,
@@ -380,7 +406,7 @@ def export_mesh(source: Path, obj_path: Path, sidecar_path: Path):
         "textures": textures,
         "limitations": [
             "OBJ carries static geometry only; skinning data is in this JSON sidecar.",
-            "Inverse bind matrices are not generated; bone names, hierarchy, PMX positions, flags and IK links are preserved.",
+            "Bind-pose matrices assume identity bone orientation and translation-only PMX bind transforms; validate against the source model before skeletal export.",
             "SDEF and QDEF vertices are rejected rather than approximated.",
             "PMX material shaders are not converted; material morph parameters are preserved in the sidecar.",
             "PMX rigid bodies and joints are preserved as source parameters, not converted into Chaos assets.",
