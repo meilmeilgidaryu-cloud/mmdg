@@ -12,6 +12,7 @@ class_name MMDGPlayerController
 @export var camera_min_distance: float = 2.2
 @export var camera_max_distance: float = 7.0
 @export_file("*.json") var pmx_material_sidecar: String = "res://characters/player.skin.json"
+@export_file("*.json") var vmd_motion_json: String = "res://characters/motion/default.json"
 @export_dir var pmx_texture_directory: String = "res://characters/source"
 
 @onready var camera_pivot: Node3D = $CameraPivot
@@ -157,8 +158,8 @@ func _try_attach_imported_character() -> void:
     _install_pmx_physics(model_instance, skeleton)
     _animator = PMXProceduralAnimator.new()
     _animator.name = "PMXProceduralAnimator"
-    _animator.configure(skeleton, pmx_material_sidecar)
-    skeleton.add_child(_animator)
+    _animator.configure(skeleton, pmx_material_sidecar, vmd_motion_json)
+    add_child(_animator)
 
     placeholder_visual.visible = false
     _model_ready = true
