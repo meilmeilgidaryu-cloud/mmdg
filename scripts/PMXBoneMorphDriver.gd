@@ -1,21 +1,16 @@
-extends Node
+extends SkeletonModifier3D
 class_name PMXBoneMorphDriver
-
-## Assign the imported character's Skeleton3D in the Inspector.
-@export var skeleton: Skeleton3D
 
 ## Configure this basis only after checking the source PMX axes and units.
 @export var source_to_godot_basis: Basis = Basis.IDENTITY
 
+var skeleton: Skeleton3D
 var _base_pose: Dictionary = {}
 var _source_to_target_bones: Dictionary = {}
 var _source_bone_names: Dictionary = {}
 var _active_command_data: Dictionary = {}
 
-func _ready() -> void:
-    process_priority = 90
-
-func _process(_delta: float) -> void:
+func _process_modification_with_delta(_delta: float) -> void:
     if not _active_command_data.is_empty():
         _apply_command_data(_active_command_data)
 
@@ -82,12 +77,8 @@ func capture_base_pose() -> void:
         }
 
 func restore_base_pose() -> void:
-    if skeleton == null:
-        return
-    for bone_index in _base_pose:
-        var pose: Dictionary = _base_pose[bone_index]
-        skeleton.set_bone_pose_position(bone_index, pose["position"])
-        skeleton.set_bone_pose_rotation(bone_index, pose["rotation"])
+    # Clearing commands leaves the next modifier pass free to use the current animation pose.
+    _active_command_data.clear()
 
 func apply_commands_file(path: String) -> bool:
     if skeleton == null:
@@ -117,7 +108,6 @@ func apply_commands_file(path: String) -> bool:
     return true
 
 func _apply_command_data(data: Dictionary) -> void:
-    restore_base_pose()
 
     var bone_commands: Dictionary = data.get("bone_commands", {})
     if _source_to_target_bones.is_empty():
@@ -166,14 +156,15 @@ func _apply_command_data(data: Dictionary) -> void:
         var converted_rotation_basis := basis_map * Basis(source_rotation) * inverse_basis
         var converted_rotation := converted_rotation_basis.get_rotation_quaternion().normalized()
 
-        var base: Dictionary = _base_pose[target_index]
+        var animated_position := skeleton.get_bone_pose_position(target_index)
+        var animated_rotation := skeleton.get_bone_pose_rotation(target_index)
         skeleton.set_bone_pose_position(
             target_index,
-            base["position"] + converted_translation
+            animated_position + converted_translation
         )
         skeleton.set_bone_pose_rotation(
             target_index,
-            (base["rotation"] * converted_rotation).normalized()
+            (animated_rotation * converted_rotation).normalized()
         )
 
 
