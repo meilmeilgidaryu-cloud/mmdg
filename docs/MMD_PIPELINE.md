@@ -15,6 +15,16 @@
 
 원본 모델/텍스처는 저장소에 넣지 않고 사용자 제공 원본으로만 분석한다.
 
+## 구현된 분석 도구
+
+저장소의 `tools/pmx_inspect.py`는 PMX 바이너리를 읽기 전용으로 검사해 구조 요약 JSON을 출력한다. 예:
+
+```powershell
+py -3 tools/pmx_inspect.py "path\\to\\model.pmx" --output model-analysis.json
+```
+
+현재 도구는 PMX 구조 검사기이며 FBX/GLB 생성기나 Unreal 에셋 임포터가 아니다. 변환기를 구현하기 전 원본 PMX의 정점·인덱스·본·Morph·물리 데이터를 독립적으로 검증하는 단계다. 단위 테스트는 `tests/test_pmx_inspect.py`에 있으며 Windows Actions에서 실행하도록 연결했다.
+
 ## 필요한 입력
 - PMX 또는 PMD 파일
 - 모델이 참조하는 모든 텍스처
