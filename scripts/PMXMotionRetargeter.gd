@@ -197,7 +197,7 @@ func _rename_target_bones(skeleton: Skeleton3D) -> bool:
             continue
         skeleton.set_bone_name(bone_index, String(TARGET_TO_SOURCE_BONES[original_name]))
     if not missing.is_empty():
-        push_error("Missing PMX humanoid bones: " + ", ".join(missing))
+        push_error("Missing PMX humanoid bones: " + str(missing))
         return false
     return true
 
