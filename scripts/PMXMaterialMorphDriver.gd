@@ -171,51 +171,84 @@ func _write_material_values(material: Material, values: Dictionary) -> void:
             shader.set_shader_parameter(parameter_name, values[key])
 
 func _apply_material_command(material: Material, command: Dictionary) -> void:
+    var scale: Dictionary = command.get("scale", {})
+    var offset: Dictionary = command.get("offset", {})
+    if scale.is_empty() and offset.is_empty():
+        scale = command
     if material is StandardMaterial3D:
         var standard := material as StandardMaterial3D
-        if command.has("diffuse"):
-            standard.albedo_color = _multiply_color(standard.albedo_color, command["diffuse"])
+        if scale.has("diffuse") or offset.has("diffuse"):
+            var diffuse_scale: Variant = scale.get("diffuse", [1.0, 1.0, 1.0, 1.0])
+            var diffuse_offset: Variant = offset.get("diffuse", [0.0, 0.0, 0.0, 0.0])
+            standard.albedo_color = _affine_color(standard.albedo_color, diffuse_scale, diffuse_offset)
             if standard.albedo_color.a < 0.999:
                 standard.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-        if command.has("specular"):
-            var specular: Array = command["specular"]
-            if specular.size() >= 3:
-                var specular_factor := (float(specular[0]) + float(specular[1]) + float(specular[2])) / 3.0
-                standard.metallic_specular = clampf(standard.metallic_specular * specular_factor, 0.0, 1.0)
-        if command.has("specular_power"):
+        if scale.has("specular") or offset.has("specular"):
+            var specular_scale := _average_components(scale.get("specular", [1.0, 1.0, 1.0]))
+            var specular_offset := _average_components(offset.get("specular", [0.0, 0.0, 0.0]))
+            standard.metallic_specular = clampf(standard.metallic_specular * specular_scale + specular_offset, 0.0, 1.0)
+        if scale.has("specular_power") or offset.has("specular_power"):
             var base_power := float(material.get_meta("pmx_specular_power", 0.0))
-            var morphed_power := maxf(0.0, base_power * float(command["specular_power"]))
-            standard.roughness = _power_to_roughness(morphed_power)
-        if command.has("ambient"):
-            var ambient: Array = command["ambient"]
-            if ambient.size() >= 3:
-                standard.emission = Color(
-                    standard.emission.r * float(ambient[0]),
-                    standard.emission.g * float(ambient[1]),
-                    standard.emission.b * float(ambient[2]),
-                    standard.emission.a
-                )
-                standard.emission_enabled = true
+            var power_scale := float(scale.get("specular_power", 1.0))
+            var power_offset := float(offset.get("specular_power", 0.0))
+            standard.roughness = _power_to_roughness(maxf(0.0, base_power * power_scale + power_offset))
+        if scale.has("ambient") or offset.has("ambient"):
+            standard.emission = _affine_color(
+                standard.emission,
+                scale.get("ambient", [1.0, 1.0, 1.0]),
+                offset.get("ambient", [0.0, 0.0, 0.0]),
+                false
+            )
+            standard.emission_enabled = true
     elif material is ShaderMaterial:
         var shader := material as ShaderMaterial
-        for key in command:
+        for key in scale.keys():
             var parameter_name := String(shader_parameter_names.get(key, key))
             var current: Variant = shader.get_shader_parameter(parameter_name)
-            var incoming: Variant = command[key]
-            if current is Color and incoming is Array and incoming.size() >= 4:
-                shader.set_shader_parameter(parameter_name, _multiply_color(current, incoming))
-            elif current is Vector4 and incoming is Array and incoming.size() >= 4:
-                shader.set_shader_parameter(parameter_name, Vector4(
-                    current.x * float(incoming[0]), current.y * float(incoming[1]),
-                    current.z * float(incoming[2]), current.w * float(incoming[3])
-                ))
-            elif current is Vector3 and incoming is Array and incoming.size() >= 3:
-                shader.set_shader_parameter(parameter_name, Vector3(
-                    current.x * float(incoming[0]), current.y * float(incoming[1]),
-                    current.z * float(incoming[2])
-                ))
-            elif current is float or current is int:
-                shader.set_shader_parameter(parameter_name, float(current) * float(incoming))
+            if current == null:
+                continue
+            var scale_value: Variant = scale[key]
+            var offset_value: Variant = offset.get(key, 0.0 if not scale_value is Array else [])
+            shader.set_shader_parameter(parameter_name, _affine_variant(current, scale_value, offset_value))
+
+func _affine_variant(base: Variant, scale_value: Variant, offset_value: Variant) -> Variant:
+    if base is Color and scale_value is Array and offset_value is Array:
+        return _affine_color(base, scale_value, offset_value)
+    if base is Vector4 and scale_value is Array and offset_value is Array and scale_value.size() >= 4 and offset_value.size() >= 4:
+        return Vector4(
+            base.x * float(scale_value[0]) + float(offset_value[0]),
+            base.y * float(scale_value[1]) + float(offset_value[1]),
+            base.z * float(scale_value[2]) + float(offset_value[2]),
+            base.w * float(scale_value[3]) + float(offset_value[3])
+        )
+    if base is Vector3 and scale_value is Array and offset_value is Array and scale_value.size() >= 3 and offset_value.size() >= 3:
+        return Vector3(
+            base.x * float(scale_value[0]) + float(offset_value[0]),
+            base.y * float(scale_value[1]) + float(offset_value[1]),
+            base.z * float(scale_value[2]) + float(offset_value[2])
+        )
+    if base is float or base is int:
+        return float(base) * float(scale_value) + float(offset_value)
+    return base
+
+func _affine_color(base: Color, scale_values: Variant, offset_values: Variant, include_alpha: bool = true) -> Color:
+    if not scale_values is Array or not offset_values is Array:
+        return base
+    if scale_values.size() < 3 or offset_values.size() < 3:
+        return base
+    var alpha_scale := float(scale_values[3]) if include_alpha and scale_values.size() >= 4 else 1.0
+    var alpha_offset := float(offset_values[3]) if include_alpha and offset_values.size() >= 4 else 0.0
+    return Color(
+        base.r * float(scale_values[0]) + float(offset_values[0]),
+        base.g * float(scale_values[1]) + float(offset_values[1]),
+        base.b * float(scale_values[2]) + float(offset_values[2]),
+        base.a * alpha_scale + alpha_offset
+    )
+
+func _average_components(values: Variant) -> float:
+    if values is Array and values.size() >= 3:
+        return (float(values[0]) + float(values[1]) + float(values[2])) / 3.0
+    return float(values) if values is float or values is int else 1.0
 
 func _power_to_roughness(power: float) -> float:
     return clampf(1.0 - sqrt(power / (power + 100.0)), 0.08, 1.0)
