@@ -42,7 +42,9 @@ func _run() -> void:
         _fail("Third-person camera is not active.")
 
     var skeleton_before: Array[Quaternion] = []
-    var test_skeleton := _find_skeleton(player.get_node("CammyCharacter")) if player.has_node("CammyCharacter") else null
+    var test_skeleton: Skeleton3D = null
+    if player.has_node("CammyCharacter"):
+        test_skeleton = _find_skeleton(player.get_node("CammyCharacter"))
     if test_skeleton != null:
         for bone_index in range(test_skeleton.get_bone_count()):
             skeleton_before.append(test_skeleton.get_bone_pose_rotation(bone_index))
