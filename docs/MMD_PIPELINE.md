@@ -126,3 +126,22 @@ GLB 출력 범위:
 - 텍스처 이미지 자체는 GLB에 임베드하지 않으며, MMD toon/Raycast 셰이딩도 변환하지 않는다.
 - 좌표축과 단위는 자동 변환하지 않는다. Unreal에 임포트하기 전 Blender 또는 별도 변환 단계에서 축/스케일 정책을 명시해야 한다.
 - 따라서 생성 GLB는 즉시 게임에 투입 가능한 승인 에셋이 아니라, 스켈레탈 메시 변환을 검증하기 위한 중간 산출물이다.
+
+
+## SDEF/QDEF 및 Morph 런타임 데이터
+
+PMX 메시 추출기는 SDEF의 두 본 인덱스/가중치와 C/R0/R1 보정 벡터를 보존하고, QDEF의 네 본 인덱스/가중치를 보존한다. glTF 표준 스키닝은 이 변형 방식을 직접 표현하지 못하므로 다음 옵션은 명시적인 LBS 근사만 허용한다.
+
+```powershell
+py -3 tools/sidecar_to_glb.py "path\\to\\model.skin.json" --approximate-deform
+```
+
+근사 옵션을 생략하면 SDEF/QDEF 정점이 포함된 sidecar의 GLB 생성을 중단한다. 근사 결과를 원본 MMD와 동일한 변형으로 간주하지 않는다.
+
+Bone Morph와 Material Morph 등 엔진별 런타임 처리를 위한 정규화 manifest는 다음과 같이 생성한다.
+
+```powershell
+py -3 tools/pmx_morph_manifest.py "path\\to\\model.skin.json" --output "path\\to\\model.morph.json"
+```
+
+manifest는 본별 translation/quaternion, 재질별 파라미터, 그룹/플립 연결, 정점/UV 오프셋, 물리 impulse 항목을 구분해 기록한다. 그룹 Morph 순환 참조는 manifest 생성 단계에서 거부한다. 이 파일은 Unreal Control Rig/애니메이션 및 머티리얼 런타임 통합을 위한 중간 데이터이며, 그 자체가 실행 가능한 애니메이션 에셋은 아니다.
