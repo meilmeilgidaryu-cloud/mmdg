@@ -61,6 +61,30 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "GLB conversion failed: $LASTEXITCODE" }
           Get-Item characters/player.glb,characters/player.skin.json | Format-Table Name,Length
 
+      - name: Validate PMX texture dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          @'
+          import json
+          from pathlib import Path
+
+          sidecar = json.loads(Path("characters/player.skin.json").read_text(encoding="utf-8"))
+          texture_root = Path("characters/source")
+          missing = []
+          for raw in sidecar.get("textures", []):
+              relative = str(raw).replace("\\", "/")
+              candidate = (texture_root / relative).resolve()
+              if not candidate.is_file():
+                  missing.append((raw, str(candidate)))
+          if missing:
+              for raw, resolved in missing:
+                  print(f"MISSING PMX TEXTURE: {raw} -> {resolved}")
+              raise SystemExit(f"{len(missing)} PMX texture file(s) are missing; refusing to package an incomplete character.")
+          print(f"PMX_TEXTURE_DEPENDENCIES_PASS: {len(sidecar.get('textures', []))} referenced texture files exist.")
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { throw "PMX texture dependency validation failed: $LASTEXITCODE" }
+
       - name: Convert bundled MMD VMD motion files (optional)
         shell: pwsh
         run: |
@@ -172,6 +196,7 @@ jobs:
             build/MMDG-Cammy.exe
             characters/player.glb
             characters/player.skin.json
+            characters/source/**
             characters/motion/*.json
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 14
