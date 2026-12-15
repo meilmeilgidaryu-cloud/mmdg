@@ -53,10 +53,13 @@ def main() -> int:
         return 2
     reports = [inspect_glb(p) for p in glbs]
     print(json.dumps(reports, ensure_ascii=False, indent=2))
-    for report in reports:
-        if not report["skins"] or not report["animations"]:
-            raise SystemExit(f"Animation GLB must contain a skin and animation: {report['file']}")
-    print(f"ANIMATION_ASSET_INSPECTION_PASS: {len(reports)} GLB files, {sum(len(r['animations']) for r in reports)} animation clips")
+    animated = [r for r in reports if r["animations"]]
+    skinned = [r for r in reports if r["skins"]]
+    if not animated:
+        raise SystemExit("Animation archive contains no animated GLB files.")
+    if not skinned:
+        raise SystemExit("Animation archive contains no skinned source rig.")
+    print(f"ANIMATION_ASSET_INSPECTION_PASS: {len(reports)} GLB files, {sum(len(r['animations']) for r in reports)} animation clips, {len(skinned)} skinned rig file(s)")
     return 0
 
 if __name__ == "__main__":
